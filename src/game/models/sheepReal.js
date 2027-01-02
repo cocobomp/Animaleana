@@ -2686,7 +2686,8 @@ const _iv = new THREE.Matrix4();
 /**
  * Pose imposée par une activité (spectacle) : 'jump' (saut, t : avancement 0-1 du clip), 'come' (il court : sabots
  * libres, la scène déplace le modèle), 'down' (« couché ! » : il se couche par son clip et le reste tant qu'on le
- * redemande, src/sim/farmTricks.js). Renvoie false si ce n'est pas un mouton réaliste.
+ * redemande, src/sim/farmTricks.js), 'bow' (salut, s : 0-1 : il baisse la tête, comme à la mangeoire). Renvoie false
+ * si ce n'est pas un mouton réaliste.
  */
 export function realSheepPose(md, kind, s = 1, t = null) {
   if (!md?.realSheep) return false;
@@ -2694,7 +2695,9 @@ export function realSheepPose(md, kind, s = 1, t = null) {
   if (kind === 'jump') a.trick = { clip: 'jump', time: t ?? 0.5, age: 0 };
   else if (kind === 'come') a.noLockFor = 0.3;
   else if (kind === 'down') a.downFor = 0.3;
-  void s;
+  // (salut : tête baissée, comme la chèvre et la vache — avant, le salut basculait tout le modèle, ce qu'on ne fait
+  // jamais à un modèle réaliste)
+  else if (kind === 'bow') a.trick = s > 0.05 ? { clip: 'eat', time: 0.25, age: 0 } : null;
   return true;
 }
 

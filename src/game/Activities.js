@@ -26,7 +26,7 @@ import { realLegPose } from './models/horseReal.js'; // poses des membres du che
 import { realDogPose } from './models/dogReal.js'; // poses du chien réaliste (ses clips : assis, couché, saut…)
 import { realCatPose } from './models/catReal.js'; // poses du chat réaliste (ses clips : assis, patte levée, saut…)
 import { realRabbitPose } from './models/rabbitReal.js'; // poses du lapin réaliste (ses clips : saut, debout, binky…)
-import { realSheepPose } from './models/sheepReal.js'; // mouton réaliste : sabots libres au tour, saut et « couché » par ses clips
+import { realSheepPose } from './models/sheepReal.js'; // mouton réaliste : sabots libres au tour, saut et « couché » par ses clips, salut tête baissée
 import { realGoatPose } from './models/goatReal.js'; // chèvre réaliste : saut, couchée, coup de tête par ses clips (tours, agility), salut
 import { realCowPose } from './models/cowReal.js'; // vache réaliste : « viens » sabots libres, couchée, salut tête baissée
 import { farmTrick, trickDuration, voiceDue } from '../sim/farmTricks.js'; // 🐑🐐🐄 leurs tours au spectacle
@@ -1752,17 +1752,7 @@ class ShowSession extends Session {
       }
       case 'bow': {
         e.speed = 0;
-        // Le salut après le tour : le cheval réaliste fait une petite révérence (ses antérieurs se tendent :
-        // basculé tout d'une pièce, ses sabots avant passaient sous la scène).
-        // Couché au tour « couché ! » (mouton, chèvre, vache : e.lie) : il se relève d'abord, sans salut — la tête baissée
-        // du salut le remettait debout d'un coup.
-        const lying = !!e.lie && this.phaseT < 5;
-        const b = lying ? 0 : Math.sin(Math.min(1, this.phaseT / 0.8) * Math.PI);
-        if (!lying && !realLegPose(e.model, 'bow', b * 0.85, e.scaleGroup) && !realDogPose(e.model, 'bow', b, e.scaleGroup) && !realCatPose(e.model, 'bow', b, e.scaleGroup)
-          && !realRabbitPose(e.model, 'bow', b, e.scaleGroup) && !realGoatPose(e.model, 'bow', b) && !realCowPose(e.model, 'bow', b)) e.scaleGroup.rotation.x = b * 0.25;
-        if (this.phaseT > 0.8 && !lying) {
-          e.scaleGroup.rotation.x = 0;
-          e.scaleGroup.position.y = 0;
+        if (showSalute(e, this.phaseT)) {
           this.phase = 'leave';
           this.phaseT = 0;
         }
@@ -1813,6 +1803,29 @@ class ShowSession extends Session {
       walkBackwards(e, false); // (arrêté pendant « recule » : son pas repart à l'endroit)
     }
   }
+}
+
+/**
+ * Le salut après le tour (phase « bow » du spectacle, t : secondes depuis la fin du tour) ; renvoie true quand il est
+ * fini. Le cheval réaliste fait une petite révérence (ses antérieurs se tendent : basculé tout d'une pièce, ses sabots
+ * avant passaient sous la scène) ; chien, chat, lapin, mouton, chèvre et vache réalistes saluent par leurs clips, sans
+ * jamais basculer le modèle entier. Couché au tour « couché ! » (mouton, chèvre, vache : e.lie) : il se relève d'abord,
+ * sans salut — la tête baissée du salut le remettait debout d'un coup (5 s au plus).
+ */
+export function showSalute(e, t) {
+  const lying = !!e.lie && t < 5;
+  const b = lying ? 0 : Math.sin(Math.min(1, t / 0.8) * Math.PI);
+  const md = e.model;
+  const sg = e.scaleGroup;
+  if (!lying && !realLegPose(md, 'bow', b * 0.85, sg) && !realDogPose(md, 'bow', b, sg) && !realCatPose(md, 'bow', b, sg)
+    && !realRabbitPose(md, 'bow', b, sg) && !realSheepPose(md, 'bow', b) && !realGoatPose(md, 'bow', b)
+    && !realCowPose(md, 'bow', b)) sg.rotation.x = b * 0.25;
+  if (t > 0.8 && !lying) {
+    sg.rotation.x = 0;
+    sg.position.y = 0;
+    return true;
+  }
+  return false;
 }
 
 /** Sourire du cheval réaliste : encolure relevée, tête tendue vers l'avant (rad), petit hochement. */
@@ -1980,6 +1993,14 @@ export function animateTrick(e, trick, k, dt) {
         else if (farm.pose === 'butt' && voiceDue(prevK, k)) pose(md, 'butt');
         return; // (« parler » : debout, le bêlement ou le meuglement joue son clip)
       }
+    } else if (farm.pose === null) {
+      return; // (modèle procédural, tant que le vrai n'est pas chargé : « parler », debout — pas le petit saut par défaut)
+    } else if (farm.pose === 'butt') {
+      // (procédural : un petit élan tête en avant, au lieu du petit saut par défaut)
+      const u = Math.max(0, Math.sin(Math.PI * Math.min(1, k * 3)));
+      sg.rotation.x = 0.25 * u;
+      sg.position.z = 0.15 * u;
+      return;
     }
   }
   switch (trick) {

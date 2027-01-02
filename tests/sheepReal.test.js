@@ -645,6 +645,14 @@ describe('animation', () => {
       a.update(1 / 30, st());
     }
     expect(a.w.jump).toBeGreaterThan(0.8);
+    // (le salut après le tour : tête baissée par son clip, comme la chèvre et la vache — plus le modèle basculé)
+    for (let i = 0; i < 30; i++) {
+      expect(realSheepPose(md, 'bow', 1)).toBe(true);
+      a.update(1 / 30, st());
+    }
+    expect(a.w.eat).toBeGreaterThan(0.8);
+    realSheepPose(md, 'bow', 0);
+    expect(a.trick).toBeNull();
     expect(realSheepPose({ realSheep: false }, 'jump')).toBe(false);
     md.dispose();
   });

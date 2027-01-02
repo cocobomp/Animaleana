@@ -210,7 +210,8 @@ chargent pas.
   (repos, regarder, marcher en hochant la tête, début, trois becquées et fin de la becquée, manger ; le chant du coq),
   couleurs retouchées (`tools/oiseaux/robes.mjs` : poule blanchie, queue du coq noire, crêtes rouges),
   formes et plumage retouchés (`tools/oiseaux/formes.mjs` : queue ouverte et grandes plumes, crête, yeux, pattes jaunes), textures WebP,
-  compression meshopt. Fichiers : `hen.glb`, `hen_white.glb`, `rooster.glb`.
+  compression meshopt. Fichiers : `hen.glb`, `hen_white.glb`, `rooster.glb`. Les poules noires, bleues et dorées sont la
+  poule blanche, plumes teintes par le jeu (`src/game/models/henReal.js`, HEN_TINT).
 
 ### Les petits oiseaux (MIT et CC BY 4.0)
 

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   makeRound, pressHen, stepRound, releaseHen, rubStraw, grabEgg, dropEgg, roundTotals, roundDone, roundScore,
-  drainEvents, nextStep, LIFT_TIME, FUSS_TAP, STRAW_RUB, NEST_COUNT,
+  drainEvents, nextStep, shellsFor, roundColors, LIFT_TIME, FUSS_TAP, STRAW_RUB, NEST_COUNT,
 } from '../src/ui/minigames/eggRound.js';
 
 const hens = [{ id: 'a', kind: 'rousse' }, { id: 'b', kind: 'blanche' }];
@@ -92,5 +92,39 @@ describe('ramasser les œufs : la partie', () => {
     expect(roundDone(r)).toBe(true);
     expect(roundScore(r)).toBe(1);
     expect(nextStep(r)).toBe('done');
+  });
+});
+
+describe('ramasser les œufs : les couleurs', () => {
+  it('sans couleurs données, chaque œuf a celle d\'une poule', () => {
+    const r = makeRound({ eggs: 4, hens });
+    expect(r.eggs.every((e) => ['brun', 'blanc'].includes(e.color))).toBe(true);
+    expect(makeRound({ eggs: 2, hens: [] }).eggs.map((e) => e.color)).toEqual(['brun', 'brun']);
+  });
+
+  it('les œufs du nid gardent leurs couleurs, et sous une poule on trouve d\'abord les siens', () => {
+    const flock = [{ id: 'a', kind: 'bleue' }, { id: 'b', kind: 'noire' }];
+    const colors = ['creme', 'creme', 'chocolat', 'bleu', 'creme'];
+    const r = makeRound({ eggs: 5, hens: flock, colors });
+    expect(r.eggs.map((e) => e.color).sort()).toEqual([...colors].sort());
+    // (nid 0 sous la poule bleue, nid 2 sous la noire)
+    expect(r.eggs.filter((e) => e.nest === 0).map((e) => e.color)).toContain('bleu');
+    expect(r.eggs.filter((e) => e.nest === 2).map((e) => e.color)).toContain('chocolat');
+    expect(shellsFor(['bleu', null, 'bleu'], ['creme', 'bleu'])).toEqual(['bleu', 'creme', 'brun']);
+  });
+
+  it('le résultat dit la couleur des œufs posés et cassés', () => {
+    const r = makeRound({ eggs: 2, hens: [], colors: ['bleu', 'creme'] });
+    for (const n of r.nests) rubStraw(r, n.i, STRAW_RUB);
+    const blue = r.eggs.find((e) => e.color === 'bleu');
+    const cream = r.eggs.find((e) => e.color === 'creme');
+    grabEgg(r, blue.id);
+    dropEgg(r, blue.id, { speed: 10, overBasket: true });
+    grabEgg(r, cream.id);
+    dropEgg(r, cream.id, { speed: 9999, overBasket: true });
+    const { placedBy, brokenBy } = roundColors(r);
+    expect(placedBy.bleu).toBe(1);
+    expect(brokenBy.creme).toBe(1);
+    expect(Object.values(placedBy).reduce((a, b) => a + b, 0)).toBe(1);
   });
 });

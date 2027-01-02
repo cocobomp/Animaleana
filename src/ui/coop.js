@@ -3,13 +3,14 @@
 // l'achat de nouvelles poules. La logique est dans src/sim/hens.js ; les poules en 3D dans src/game/HenHouse.js.
 // Au téléphone, le haut ressemble au menu d'un animal (src/ui/animalMenu.js) : l'humeur, une barre, trois tuiles.
 
-import { h, bar, isPhone } from './dom.js';
+import { h, bar, isPhone, hexColor } from './dom.js';
 import { FACE, LOW, gauge, moodBar, tile } from './animalMenu.js';
 import { t } from '../i18n.js';
 import { isSandbox, canAfford, addStat } from '../sim/profile.js';
 import {
-  HEN_KINDS, HEN_KIND_IDS, COOP_CAPACITY, GRAIN_PRICE, MARKET_BOX_PRICE, buyHen, giveGrain, fillWater,
-  cleanLitter, collectEggs, sellBoxes, clientOrder, fillOrder, boxesInStock, wellBeing, henMood, layers, tickHens, isFull,
+  HEN_KINDS, HEN_KIND_IDS, COOP_CAPACITY, GRAIN_PRICE, MARKET_BOX_PRICE, RAINBOW_BOX_PRICE, EGG_COLORS, EGG_COLOR_IDS,
+  buyHen, giveGrain, fillWater, cleanLitter, collectEggs, sellBoxes, sellRainbowBox, rainbowBox, stockColors, nestColors,
+  clientOrder, fillOrder, boxesInStock, wellBeing, henMood, layers, tickHens, isFull,
 } from '../sim/hens.js';
 import { runChoreGame } from './minigames.js';
 import { startEggSession, eggSession } from './minigames/eggRound.js';
@@ -34,6 +35,8 @@ function bigAction({ icon, text, small = null, primary = false, off = false, onC
 }
 
 const price = (p, n) => (isSandbox(p) ? t('hen_free') : `${n} 🪙`);
+/** Un petit œuf de cette couleur (EGG_COLORS). */
+const eggDot = (c) => h('span', { class: 'egg-dot', style: { background: hexColor(EGG_COLORS[c]) }, 'aria-hidden': 'true' });
 const flockChip = (st) => h('span', { class: 'chip' }, t('hen_flockChip', { n: st.flock.length, max: COOP_CAPACITY }));
 
 function renderCoop(ui) {
@@ -134,7 +137,9 @@ async function collectWithGame(ui) {
   const g = ui.game;
   const st = g.profile.hens;
   const eggs = st.nest;
-  startEggSession({ eggs, hens: layers(st) });
+  const by = nestColors(st);
+  const colors = EGG_COLOR_IDS.flatMap((c) => Array(by[c]).fill(c)); // (la couleur de chaque œuf du nid)
+  startEggSession({ eggs, hens: layers(st), colors });
   const q = await runChoreGame(ui, 'eggs', null, { endText: (stars) => t(`eggs_end${stars}`) });
   const res = eggSession()?.result;
   if (q === null || q === undefined || !res) return;
@@ -155,6 +160,12 @@ function salesBlock(ui) {
   const boxes = boxesInStock(st);
   const phone = isPhone(); // (📱 sous chaque vente, seulement ce qu'elle rapporte)
   const out = [h('h3', {}, t('hen_eggs')), h('p', { class: 'note' }, t('hen_stock', { n: st.stock, boxes }))];
+  const by = stockColors(st);
+  if (st.stock > 0) {
+    out.push(h('div', { class: 'chips egg-colors' }, EGG_COLOR_IDS.filter((c) => by[c] > 0).map((c) => h('span', {
+      class: 'chip', title: t(`hen_egg_${c}`), 'aria-label': `${by[c]} ${t(`hen_egg_${c}`)}`,
+    }, eggDot(c), ` ${by[c]}`))));
+  }
   const sell = bigAction({
     icon: '🧺',
     text: t('hen_sell'),
@@ -189,7 +200,25 @@ function salesBlock(ui) {
         return null;
       },
     });
-  out.push(h('div', { class: 'action-sheet' }, sell, o.done ? null : order));
+  const rainbow = bigAction({
+    icon: '🌈',
+    text: t('hen_rainbow'),
+    small: phone ? `${RAINBOW_BOX_PRICE} 🪙` : t('hen_rainbowPrice', { price: RAINBOW_BOX_PRICE }),
+    off: !rainbowBox(st),
+    onClick: () => {
+      const r = sellRainbowBox(p, st);
+      if (!r.ok) {
+        if (r.reason === 'notEnough') return ui.toast(t('hen_notEnough'));
+        return ui.toast(t('hen_rainbowMissing', { list: r.missing.map((c) => t(`hen_egg_${c}`)).join(', ') }));
+      }
+      audio.ui('coin');
+      ui.toast(isSandbox(p) ? t('hen_rainbowSoldSandbox') : t('hen_rainbowSold', { n: r.earned }));
+      g.save?.();
+      ui.renderPanel();
+      return null;
+    },
+  });
+  out.push(h('div', { class: 'action-sheet' }, sell, rainbow, o.done ? null : order));
   if (o.done) out.push(order);
   return out;
 }
@@ -202,7 +231,12 @@ function flockBlock(ui) {
   const out = [];
   if (st.flock.length) {
     out.push(h('h3', {}, t('hen_flock')));
-    out.push(h('div', { class: 'chips' }, isPhone() ? flockChip(st) : null, st.flock.map((hen) => h('span', { class: 'chip' }, `${HEN_KINDS[hen.kind].emoji} ${hen.name}`))));
+    // (chaque poule montre la couleur de ses œufs : cinq races qui ont le même emoji, on les reconnaît quand même)
+    out.push(h('div', { class: 'chips' }, isPhone() ? flockChip(st) : null, st.flock.map((hen) => {
+      const def = HEN_KINDS[hen.kind];
+      return h('span', { class: 'chip hen-chip', title: t(`hen_kind_${hen.kind}`) },
+        `${def.emoji} ${hen.name}`, def.egg ? [' ', eggDot(def.egg)] : null);
+    })));
   }
   out.push(h('h3', {}, t('hen_buyTitle')), h('p', { class: 'note' }, t('hen_buyHelp')));
   out.push(h('div', { class: 'cards' }, HEN_KIND_IDS.map((kind) => buyCard(ui, kind))));
@@ -216,7 +250,8 @@ function buyCard(ui, kind) {
   const afford = canAfford(p, def.price);
   return h('div', { class: 'card' },
     h('span', { class: 'hen-pic', 'aria-hidden': 'true' }, def.emoji),
-    h('span', { class: 'card-main' }, h('b', {}, t(`hen_kind_${kind}`)), h('small', {}, price(p, def.price))),
+    h('span', { class: 'card-main' }, h('b', {}, t(`hen_kind_${kind}`)), h('small', {}, price(p, def.price)),
+      def.egg ? h('small', { class: 'hen-egg' }, eggDot(def.egg), ` ${t(`hen_egg_${def.egg}`)}`) : null),
     h('button', {
       class: `primary ${afford ? '' : 'off'}`,
       onClick: () => {

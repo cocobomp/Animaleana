@@ -1,7 +1,7 @@
 // 🔍 Ce que tu sais de lui (src/sim/horseQuirks.js) : son coin préféré, sa friandise préférée, sa peur en balade.
 import { describe, it, expect, beforeAll } from 'vitest';
 import { QUIRK_SPOTS, QUIRK_TREATS, QUIRK_FEARS, quirksOf, knows, discoverQuirk, spookCause, noteFear, FEAR_CALM, calmFear, spookFactor,
-  TASTE_TREATS, TREAT_ICONS, treatsOffered, tastesOf, tasteOf, learnTaste, knownTastes } from '../src/sim/horseQuirks.js';
+  TASTE_TREATS, TREAT_ICONS, treatsOffered, tastesOf, tasteOf, learnTaste, knownTastes, tasteSheet } from '../src/sim/horseQuirks.js';
 import { createAnimal } from '../src/sim/animal.js';
 import { seeded, hashString } from '../src/sim/rng.js';
 
@@ -105,21 +105,51 @@ describe('🍐 ses goûts pour les autres friandises', () => {
   });
 });
 
-describe('🍐 dans le jeu (src/game/Game.js tasteFound, après le mini-jeu : opts.tastes)', () => {
-  it('un petit mot s\'il aime ou s\'il n\'aime pas, rien si ça lui est égal ou si tu le savais déjà ; noté dans sa fiche', async () => {
+describe('🍐 sa fiche (tasteSheet, src/ui/panels.js)', () => {
+  it('rangés par goût, dans l\'ordre ; ❓ tant qu\'il en reste une à goûter cette saison (la pastèque : l\'été seulement)', () => {
+    const a = horse({ known: { tastes: { banana: 'dislike', pear: 'like', biscuit: 'like' } } });
+    expect(tasteSheet(a, 'winter')).toEqual({ like: ['pear', 'biscuit'], neutral: [], dislike: ['banana'], more: false });
+    expect(tasteSheet(a, 'summer').more).toBe(true); // (🍉 pas encore goûtée, et c'est l'été)
+    a.known.tastes.watermelon = 'neutral';
+    expect(tasteSheet(a, 'summer')).toEqual({ like: ['pear', 'biscuit'], neutral: ['watermelon'], dislike: ['banana'], more: false });
+    // (une vieille partie, un nouveau cheval : rien de su, tout à goûter)
+    expect(tasteSheet(horse(), 'spring')).toEqual({ like: [], neutral: [], dislike: [], more: true });
+    const old = horse();
+    delete old.known;
+    expect(tasteSheet(old, undefined).more).toBe(true);
+  });
+});
+
+describe('🍐 dans le jeu (src/game/Game.js tastesFound, après le mini-jeu : opts.tastes)', () => {
+  it('un seul petit mot pour celles qu\'il aime ou n\'aime pas, rien si ça lui est égal ou si tu le savais déjà ; noté dans sa fiche', async () => {
     const { Game } = await import('../src/game/Game.js');
     const { t } = i18n;
     const toasts = [];
     const g = { ui: { toast: (m) => toasts.push(m) } };
-    const found = Game.prototype.tasteFound.bind(g);
-    const a = horse({ id: 'gouts', name: 'Pomme', sex: 'f' });
+    const found = Game.prototype.tastesFound.bind(g);
+    // (un cheval qui en aime une et en refuse une autre : les deux dans la même bulle)
+    let a;
+    for (let i = 0; i < 500 && !a; i++) {
+      const c = horse({ id: `gouts${i}`, name: 'Pomme', sex: 'f' });
+      const ts = tastesOf(c);
+      if (Object.values(ts).includes('like') && Object.values(ts).includes('dislike') && Object.values(ts).includes('neutral')) a = c;
+    }
     const ts = tastesOf(a);
-    for (const k of Object.keys(TASTE_TREATS)) expect(found(a, k)).toBe(ts[k]);
+    const kinds = Object.keys(TASTE_TREATS);
+    expect(found(a, ['carrot', ...kinds])).toEqual(ts); // (la carotte : rien à apprendre)
     expect(knownTastes(a)).toEqual(ts);
-    const loud = Object.keys(TASTE_TREATS).filter((k) => ts[k] !== 'neutral');
-    expect(toasts).toEqual(loud.map((k) => t(`qk_found_${ts[k]}`, { name: 'Pomme', g: 'f', what: t(`qk_${k}`) })));
-    expect(found(a, 'pear')).toBe(null);
-    expect(toasts.length).toBe(loud.length);
+    const loud = kinds.filter((k) => ts[k] !== 'neutral');
+    expect(toasts).toEqual([loud.map((k) => t(`qk_found_${ts[k]}`, { name: 'Pomme', g: 'f', what: t(`qk_${k}`) })).join(' ')]);
+    // (déjà su : ni mot ni nouveauté ; rien goûté : rien)
+    expect(found(a, ['pear'])).toEqual({});
+    expect(found(a, [])).toEqual({});
+    expect(toasts.length).toBe(1);
+    // (seulement des friandises qui lui sont égales : noté, sans un mot)
+    const calm = horse({ id: `calme-${a.id}` });
+    Object.assign(calm, { id: a.id, known: undefined }); // (le même cheval, rien su : ses goûts sont les mêmes)
+    const neutral = kinds.filter((k) => ts[k] === 'neutral');
+    expect(found(calm, neutral)).toEqual(Object.fromEntries(neutral.map((k) => [k, 'neutral'])));
+    expect(toasts.length).toBe(1);
   }, 60000);
 });
 

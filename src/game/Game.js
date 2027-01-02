@@ -1583,11 +1583,21 @@ export class Game {
     this.ui.toast(t(`qk_found_${key}`, { name: a.name, g: a.sex, what }), 6000);
   }
 
-  /** 🍐 Tu sais maintenant s'il aime la friandise k (src/sim/horseQuirks.js learnTaste) : un petit mot s'il l'aime ou pas. */
-  tasteFound(a, k) {
-    const taste = learnTaste(a, k);
-    if (taste === 'like' || taste === 'dislike') this.ui.toast(t(`qk_found_${taste}`, { name: a.name, g: a.sex, what: t(`qk_${k}`) }), 5000);
-    return taste;
+  /**
+   * 🍐 Tu sais maintenant s'il aime les friandises kinds (src/sim/horseQuirks.js learnTaste) : un seul petit mot pour
+   * toutes celles qu'il aime ou n'aime pas (un mot chacune attendait son tour : jusqu'à 20 s de bulles après le jeu).
+   * Renvoie { pear: 'like', … } : ce qu'on vient d'apprendre.
+   */
+  tastesFound(a, kinds = []) {
+    const found = {};
+    for (const k of kinds) {
+      const taste = learnTaste(a, k);
+      if (taste) found[k] = taste;
+    }
+    const lines = Object.entries(found).filter(([, v]) => v === 'like' || v === 'dislike')
+      .map(([k, v]) => t(`qk_found_${v}`, { name: a.name, g: a.sex, what: t(`qk_${k}`) }));
+    if (lines.length) this.ui.toast(lines.join(' '), 4000 + 1500 * lines.length);
+    return found;
   }
 
   /** Ton cheval du moment : celui que tu montes, sinon le dernier dont tu t'es occupé, sinon le plus proche de toi. */
@@ -2916,7 +2926,7 @@ export class Game {
     // 🔍 Le mini-jeu a trouvé son coin préféré ou sa friandise préférée (opts.quirk) : la première fois, on le note.
     if (opts.quirk && discoverQuirk(a, opts.quirk)) this.quirkFound(a, opts.quirk);
     // 🍐 Les friandises qu'il a goûtées ou refusées (opts.tastes) : tu sais maintenant s'il les aime (dans sa fiche).
-    for (const k of opts.tastes ?? []) this.tasteFound(a, k);
+    this.tastesFound(a, opts.tastes ?? []);
     this.xp('care');
     this.entities.get(a.id)?.emit(careEmoji(action, a));
     this.ui.refresh();

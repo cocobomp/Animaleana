@@ -71,6 +71,17 @@ export function tasteOf(a, kind) {
 export const knownTastes = (a) => a?.known?.tastes ?? {};
 
 /**
+ * 🍐 Sa fiche (src/ui/panels.js) : ce que tu sais de ses goûts, rangé { like: [...], neutral: [...], dislike: [...] }
+ * (dans l'ordre de TASTE_TREATS), et more : reste-t-il une friandise à goûter cette saison (🍉 : l'été seulement).
+ */
+export function tasteSheet(a, season) {
+  const tastes = knownTastes(a);
+  const kinds = Object.keys(TASTE_TREATS);
+  const of = (v) => kinds.filter((k) => tastes[k] === v);
+  return { like: of('like'), neutral: of('neutral'), dislike: of('dislike'), more: treatsOffered(season).some((k) => TASTE_TREATS[k] && !tastes[k]) };
+}
+
+/**
  * Tu lui as donné kind : tu sais maintenant s'il l'aime. Renvoie son goût ('like' | 'neutral' | 'dislike') la première
  * fois seulement (null : déjà su, la carotte ou la pomme, ou un cheval qu'on te confie).
  */

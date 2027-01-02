@@ -622,7 +622,7 @@ export function treatGame(ctx) {
       const b = ctx.button(HORSE_TREATS[k], { cls: 'primary mg-treat', onTap: () => give(k) });
       // (un bouton par friandise, juste son dessin : son nom pour le lecteur d'écran et sous la souris)
       if (b.setAttribute) {
-        b.setAttribute('aria-label', `${t('mg_treat_btn')} : ${t(`qk_${k}`)}`);
+        b.setAttribute('aria-label', `${t('mg_treat_btn')} ${t(`qk_${k}`)}`); // (« Donner la poire », « Give pears »)
         b.title = t(`qk_${k}`);
       }
     }

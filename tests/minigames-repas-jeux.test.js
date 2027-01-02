@@ -343,6 +343,16 @@ describe('friandise : n friandises, au bon moment, puis « C\'est bon ! »', () 
     expect(offered('summer').every((b) => b.opts.cls.includes('mg-treat'))).toBe(true);
   });
 
+  it('🍉 les six boutons tiennent sur une ligne jusqu\'à un téléphone de 320 px (style.css)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+    const minW = Number(css.match(/\.mg-btn\.mg-treat \{[^}]*min-width: (\d+)px/)[1]);
+    const gap = Number(css.match(/\.mg-controls \{[^}]*gap: (\d+)px/)[1]);
+    // (320 px moins les bords de la fenêtre du jeu sur téléphone : 14 px de chaque côté)
+    expect(6 * minW + 5 * gap).toBeLessThanOrEqual(320 - 2 * 14);
+    expect(minW).toBeGreaterThanOrEqual(40); // (et chaque bouton reste assez grand pour un doigt : 52 px de haut)
+  });
+
   /** Un cheval (à toi) qui a ce goût-là pour kind. */
   const horseWho = (kind, taste) => {
     for (let i = 0; i < 500; i++) {

@@ -22,6 +22,7 @@ import { chooseFarm } from './farmPicker.js'; // « Ta ferme » : les élevages
 import { playProfile } from './playProfile.js'; // ▶️ le voile « La ferme se prépare… », puis la partie
 import { startFarm } from '../sim/farmKinds.js';
 import { draftFarm, quickStart } from './quickStart.js'; // ▶️ une nouvelle partie en un écran
+import { playerNameField } from './playerName.js'; // ✏️ le prénom : un dé 🎲, un mot gentil s'il manque
 
 export { showAvatarEditor };
 
@@ -161,12 +162,16 @@ function newProfile(ui, back, typed = '') {
   const diffBox = h('div', {});
   const drawDiff = () => diffBox.replaceChildren(difficultyCards(ui, diff, drawDiff) ?? '');
   drawDiff();
+  const field = playerNameField(name);
+  let created = false; // (Entrée deux fois de suite : un seul choix du lieu)
   const create = () => {
+    if (created) return;
     const n = name.value.trim();
     if (!n) {
-      name.focus();
+      field.nudge(); // (rien d'écrit : un mot gentil sous le champ)
       return;
     }
+    created = true;
     const pickHome = () => chooseHome(ui, (home) => {
       // « Ta ferme » : ce qu'on veut élever (src/ui/farmPicker.js) ; Annuler revient au choix du lieu.
       chooseFarm(ui, (kinds) => {
@@ -182,7 +187,9 @@ function newProfile(ui, back, typed = '') {
   // Entrée = « Créer », Échap = « Annuler » (comme dans la fenêtre du nom d'un animal).
   name.addEventListener('keydown', (e) => {
     if (e.isComposing) return;
-    if (e.key === 'Enter') {
+    if (e.repeat && ['Enter', 'Escape'].includes(e.key)) {
+      e.preventDefault(); // (touche gardée enfoncée : elle ne compte qu'une fois)
+    } else if (e.key === 'Enter') {
       e.preventDefault();
       create();
     } else if (e.key === 'Escape') {
@@ -192,7 +199,7 @@ function newProfile(ui, back, typed = '') {
   });
   ui.screen.replaceChildren(h('div', { class: 'menu' },
     h('h1', {}, t('newProfile')),
-    h('label', { class: 'field' }, h('span', {}, t('profileName')), name),
+    field.el,
     modes,
     diffBox,
     h('div', { class: 'row end' },

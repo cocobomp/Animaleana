@@ -429,6 +429,7 @@ function openMinigame(ui, o) {
       name: a?.name ?? '',
       day: ui.game?.day, // (le jour et l'heure du jeu : la ration du soir d'un jour sans travail, ration.js)
       hour: ui.game?.hour,
+      season: ui.game?.season, // (la saison du lieu : 🍉 la pastèque du cheval, l'été, food.js treatGame)
       /** Consigne en une ligne. kind : '' | 'good' | 'warn'. (Typographie française : nbsp.) */
       hint(text, kind = '') {
         text = nbsp(text);

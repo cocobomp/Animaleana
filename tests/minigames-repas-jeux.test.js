@@ -8,7 +8,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { justRight, verdict, JUST_FLOOR } from '../src/ui/minigames/score.js';
 import { makeRng, animalShape, fitAnimal } from '../src/ui/minigames/draw.js';
-import { quirksOf, QUIRK_SPOTS } from '../src/sim/horseQuirks.js';
+import { quirksOf, QUIRK_SPOTS, tastesOf } from '../src/sim/horseQuirks.js';
 
 let t;
 let food;
@@ -309,7 +309,7 @@ describe('friandise : n friandises, au bon moment, puis « C\'est bon ! »', () 
     expect(ctx.finished).toEqual({ q: 1, msg: 'just' });
   });
 
-  it('🔍 cheval : 🥕 ou 🍎 ; sa préférée est notée pour le jeu (opts.out.quirk), l\'autre non', () => {
+  it('🔍 cheval : 🥕 ou 🍎 (et les autres) ; sa préférée est notée pour le jeu (opts.out.quirk), l\'autre non', () => {
     const favs = new Set();
     for (let i = 0; i < 6; i++) {
       const a = animal('horse', { id: `cheval${i}` });
@@ -320,7 +320,7 @@ describe('friandise : n friandises, au bon moment, puis « C\'est bon ! »', () 
         ctx.opts = {};
         const game = food.treatGame(ctx);
         const treats = ctx.buttons.filter((b) => !b.opts.cls?.includes('stop'));
-        expect(treats.map((b) => b.text.split(' ')[0])).toEqual(['🥕', '🍎']);
+        expect(treats.map((b) => b.text.split(' ')[0])).toEqual(['🥕', '🍎', '🍐', '🍌', '🍪']);
         expect(ctx.hints[0].text).toBe(food.nb(t('mg_treat_which', { name: 'Pomme' })));
         run(game, ctx, 600, () => game.peek().state === 'calm');
         treats[pick === 'carrot' ? 0 : 1].opts.onTap();
@@ -329,6 +329,79 @@ describe('friandise : n friandises, au bon moment, puis « C\'est bon ! »', () 
       }
     }
     expect(favs.size).toBe(2);
+  });
+
+  it('🍉 la pastèque : seulement l\'été ; les dessins restent dans la rangée, un nom pour le lecteur d\'écran', () => {
+    const offered = (season) => {
+      const ctx = fakeCtx(animal('horse'));
+      ctx.season = season;
+      food.treatGame(ctx);
+      return ctx.buttons.filter((b) => !b.opts.cls?.includes('stop'));
+    };
+    expect(offered('summer').map((b) => b.text)).toEqual(['🥕', '🍎', '🍐', '🍌', '🍪', '🍉']);
+    for (const season of ['spring', 'autumn', 'winter', undefined]) expect(offered(season).map((b) => b.text), season).not.toContain('🍉');
+    expect(offered('summer').every((b) => b.opts.cls.includes('mg-treat'))).toBe(true);
+  });
+
+  /** Un cheval (à toi) qui a ce goût-là pour kind. */
+  const horseWho = (kind, taste) => {
+    for (let i = 0; i < 500; i++) {
+      const a = animal('horse', { id: `goût${i}` });
+      if (tastesOf(a)[kind] === taste) return a;
+    }
+    throw new Error(`pas de cheval ${taste} ${kind}`);
+  };
+  /** Le jeu, une friandise kind donnée dès qu'il est sage ; fx compte les mots et les emoji. */
+  const treatOne = (a, kind, season = 'summer') => {
+    const ctx = fakeCtx(a);
+    ctx.opts = {};
+    ctx.season = season;
+    const seen = { text: [], burst: [] };
+    ctx.fx = { ...ctx.fx, text: (x, y, s) => seen.text.push(s), burst: (x, y, ch) => seen.burst.push(ch) };
+    const game = food.treatGame(ctx);
+    run(game, ctx, 600, () => game.peek().state === 'calm');
+    ctx.buttons.find((b) => b.text === food.HORSE_TREATS[kind]).opts.onTap();
+    return { ctx, game, seen };
+  };
+
+  it('🍐 une friandise qu\'il aime : il la mange (elle compte), un petit cœur, et le jeu la note (opts.out.tastes)', () => {
+    const a = horseWho('pear', 'like');
+    const { ctx, game, seen } = treatOne(a, 'pear');
+    expect(game.peek()).toMatchObject({ given: 1, state: 'eat', taste: 'like', refused: 0 });
+    expect(ctx.opts.out.tastes).toEqual(['pear']);
+    expect(ctx.opts.out.quirk).toBeUndefined();
+    expect(seen.burst).toEqual(['💕']);
+    expect(seen.text).toContain(t('mg_treat_like', { g: a.sex }));
+  });
+
+  it('🍌 une friandise qu\'il n\'aime pas : il secoue la tête, elle tombe, elle ne compte pas ; il reste sage pour une autre', () => {
+    const a = horseWho('banana', 'dislike');
+    const { ctx, game, seen } = treatOne(a, 'banana');
+    expect(game.peek()).toMatchObject({ given: 0, state: 'refuse', taste: 'dislike', refused: 1 });
+    expect(ctx.prog).toBe(0);
+    expect(ctx.opts.out.tastes).toEqual(['banana']);
+    expect(seen.text).toContain(t('mg_treat_dislike'));
+    expect(ctx.hints.at(-1)).toEqual({ text: food.nb(t('mg_treat_other', { name: 'Pomme', what: t('qk_banana') })), kind: 'warn' });
+    // (pendant qu'il refuse, rien ne se donne ; puis il est sage de nouveau : la suivante compte)
+    game.down();
+    expect(game.peek().refused).toBe(1);
+    run(game, ctx, 60, () => game.peek().state !== 'refuse');
+    expect(game.peek().state).toBe('calm');
+    expect(stopOf(ctx).disabled).toBe(true); // (« C'est bon ! » : seulement après une friandise mangée)
+    ctx.buttons.find((b) => b.text === '🥕').opts.onTap();
+    expect(game.peek()).toMatchObject({ given: 1, state: 'eat' });
+    expect(ctx.opts.out.tastes).toEqual(['banana', 'carrot']);
+    expect(stopOf(ctx).disabled).toBe(false);
+  });
+
+  it('💖 sa préférée donne toujours le gros cœur, quelles que soient les autres friandises', () => {
+    for (let i = 0; i < 6; i++) {
+      const a = animal('horse', { id: `fav${i}` });
+      const { ctx, game, seen } = treatOne(a, quirksOf(a).treat);
+      expect(game.peek()).toMatchObject({ given: 1, taste: 'fav' });
+      expect(seen.burst).toEqual(['💖']);
+      expect(ctx.opts.out.quirk).toBe('treat');
+    }
   });
 
   it('sa préférée déjà connue : la consigne habituelle ; les autres animaux gardent un seul bouton', () => {

@@ -7,20 +7,38 @@
 // tend le nez vers la main (avant : un seul cadrage, sur la pose photo ; au moment de croquer, la tête sortait à
 // gauche). Notre bras entre par le bas à droite, le poignet plié, la paume bien à plat (avant : un gros tube bleu,
 // creux au bout, en travers de l'image).
+//
+// 🍐 Les autres friandises (la poire, la banane, le biscuit, la pastèque l'été : food.js HORSE_TREATS) : une qu'il
+// aime, il la croque avec un petit cœur ; une qu'il n'aime pas, il la renifle, secoue la tête, et elle tombe par terre.
 
 import * as THREE from 'three';
-import { treatGame, drawCountZone } from './food.js';
+import { treatGame, drawCountZone, HORSE_TREATS } from './food.js';
 import { withLogic } from './care3d.js';
 import { armDir } from '../../game/care/holding.js';
 import { handModel, aimHand } from '../../game/care/props.js';
 import { apple } from '../../game/care/objects/apple.js';
 import { carrotTreat } from '../../game/care/objects/carrot.js';
+import { pear } from '../../game/care/objects/pear.js';
+import { banana } from '../../game/care/objects/banana.js';
+import { biscuit } from '../../game/care/objects/biscuit.js';
+import { watermelon } from '../../game/care/objects/watermelon.js';
 import { visibleLook } from '../../game/models/avatarTeen.js';
 import { nicker, snort } from './feed3d.js';
 import { headShape, headFollow } from './headFrame.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const TREAT_ICON = { carrot: '🥕', apple: '🍎' };
+/** Les friandises longues : couchées en travers de la paume, puis entre ses lèvres, qui dépassent de notre côté. */
+const LONG = { carrot: true, banana: true };
+/** Chaque friandise posée dans la main (repère de la main : la paume vers +y), et sa taille entre ses lèvres. */
+const IN_HAND = {
+  carrot: { p: [0.012, 0.024, 0.004], r: [0, Math.PI / 2 - 0.35, 0], s: 0.85, bite: 0.85 },
+  apple: { p: [0.012, 0.045, 0], r: [0, 0, 0], s: 1, bite: 0.9 },
+  pear: { p: [0.012, 0.048, 0], r: [0, 0, -0.25], s: 1, bite: 0.9 },
+  banana: { p: [0.012, 0.03, 0.004], r: [0, Math.PI / 2 - 0.35, 0], s: 0.85, bite: 0.85 },
+  biscuit: { p: [0.012, 0.016, 0], r: [0, 0.3, 0], s: 1, bite: 0.9 },
+  watermelon: { p: [0.012, 0.016, 0], r: [0, Math.PI / 2, 0], s: 0.9, bite: 0.8 },
+};
+const MODELS = { carrot: carrotTreat, apple, pear, banana, biscuit, watermelon };
 
 /** Réglages (tests) : regard quand il s'agite, cadrage. */
 export const TREAT3D = {
@@ -62,22 +80,19 @@ export function treat3dGame(ctx) {
   hand.scale.setScalar(1.15);
   hand.userData.hand = true;
   sc.scene.add(hand);
-  // (posées à plat au creux de la main : la carotte en travers de la paume, la pomme au milieu)
-  const treats = { carrot: carrotTreat(own), apple: apple(own) };
-  for (const tm of Object.values(treats)) hand.add(tm);
-  const inHand = {
-    carrot: { p: v3(0.012, 0.024, 0.004), r: new THREE.Euler(0, Math.PI / 2 - 0.35, 0), s: 0.85 },
-    apple: { p: v3(0.012, 0.045, 0), r: new THREE.Euler(), s: 1 },
-  };
+  // (posées à plat au creux de la main : la carotte et la banane en travers de la paume, la pomme au milieu ; ton
+  // cheval : toutes celles de la saison, food.js treatGame ; un cheval qu'on te confie : la pomme)
+  const kinds = ['apple', ...(play.peek().offered ?? [])].filter((k, i, all) => MODELS[k] && all.indexOf(k) === i);
+  const treats = Object.fromEntries(kinds.map((k) => [k, MODELS[k](own)]));
   const putInHand = (k) => {
     const tm = treats[k];
+    const at = IN_HAND[k];
     if (tm.parent !== hand) hand.add(tm);
-    tm.position.copy(inHand[k].p);
-    tm.rotation.copy(inHand[k].r);
-    tm.scale.setScalar(inHand[k].s);
+    tm.position.set(...at.p);
+    tm.rotation.set(...at.r);
+    tm.scale.setScalar(at.s);
   };
-  putInHand('carrot');
-  putInHand('apple');
+  for (const k of kinds) putInHand(k);
 
   // Ses lèvres (repère de la tête du modèle : model.mouth), pose du moment.
   const snout = sc.model.dims?.snoutZ ?? 0.5;
@@ -100,6 +115,9 @@ export function treat3dGame(ctx) {
   const wander = v3();
   let held = 'apple';
   let bite = null; // la friandise qu'il croque (entre ses lèvres un instant)
+  let refused = 0;
+  let refusing = null; // (🍐 la main tend une friandise qu'il n'aime pas : { shook }, a-t-il déjà secoué la tête)
+  let drop = null; // la friandise qu'il n'a pas voulue, qui tombe : { tm, k, v (m/s), t }
   let snortIn = 1;
   m.ears = 'forward';
 
@@ -111,7 +129,7 @@ export function treat3dGame(ctx) {
   }
 
   return {
-    peek: () => ({ ...play.peek(), look: m.look ? m.look.toArray() : null, lookAmt: m.lookAmt, bite: !!bite, reach }),
+    peek: () => ({ ...play.peek(), look: m.look ? m.look.toArray() : null, lookAmt: m.lookAmt, bite: !!bite, reach, drop: drop ? { k: drop.k, y: drop.tm.position.y, landed: drop.landed } : null }),
     down: (p) => play.down(p),
     key: (c, d) => play.key(c, d),
     update(dt) {
@@ -131,7 +149,14 @@ export function treat3dGame(ctx) {
       if (s.given > given) {
         given = s.given;
         reachT = 0;
+        refusing = null;
         if (s.given <= s.n) nicker(sc);
+      }
+      // 🍐 Il n'en veut pas : la main va jusqu'à son nez, il renifle, secoue la tête, et la friandise tombe.
+      if (s.refused > refused) {
+        refused = s.refused;
+        reachT = 0;
+        refusing = { shook: false };
       }
       if (s.penalties > pen) {
         pen = s.penalties;
@@ -146,12 +171,52 @@ export function treat3dGame(ctx) {
         reach = reachT < 0.45 ? reachT / 0.45 : reachT < 0.75 ? 1 : Math.max(0, 1 - (reachT - 0.75) / 0.4);
         if (reachT > 1.2) reachT = -1;
       } else reach = 0;
-      const taken = reachT >= 0.55 && reachT < 1.6;
+      const taken = reachT >= 0.55 && reachT < 1.6 && !refusing;
+      if (refusing && !refusing.shook && reachT >= 0.35) {
+        refusing.shook = true;
+        m.shake = 0.9;
+        m.annoyed = 0.4;
+        snort(sc, false);
+      }
+      if (refusing && reachT >= 0.6 && !drop && treats[held]) {
+        // (elle glisse de la paume : elle part de là où elle est, tombe en tournant jusqu'au sol, puis disparaît)
+        const tm = treats[held];
+        tm.updateMatrixWorld(true);
+        const p = tm.getWorldPosition(v3());
+        const q = tm.getWorldQuaternion(new THREE.Quaternion());
+        sc.scene.add(tm);
+        tm.position.copy(p);
+        tm.quaternion.copy(q);
+        tm.scale.setScalar(IN_HAND[held].s * (hand.scale.x ?? 1));
+        drop = { tm, k: held, v: v3(0.15, 0.3, 0.25), spin: v3(3, 1, 4), t: 0, landed: false };
+        refusing = null;
+      }
+      if (drop) {
+        drop.t += dt;
+        const tm = drop.tm;
+        const ground = (sc.holder?.getWorldPosition(v3()).y ?? 0) + 0.02; // (le sol sous ses sabots)
+        if (!drop.landed) {
+          drop.v.y -= 9.8 * dt;
+          tm.position.addScaledVector(drop.v, dt);
+          tm.rotation.x += drop.spin.x * dt;
+          tm.rotation.z += drop.spin.z * dt;
+          if (tm.position.y <= ground) {
+            tm.position.y = ground;
+            drop.landed = true;
+          }
+        }
+        // (partie avant qu'on puisse lui en tendre une autre : la logique le rend sage 1,2 s après le refus)
+        tm.visible = drop.t < 0.95;
+        if (drop.t > 1) {
+          putInHand(drop.k);
+          drop = null;
+        }
+      }
       // Il la prend : elle passe entre ses lèvres (on la voit un instant dépasser de sa bouche), puis elle fond.
-      if (reachT >= 0.55 && !bite && sc.model.head) {
+      if (reachT >= 0.55 && !bite && !refusing && drop?.k !== held && sc.model.head && treats[held]) {
         const tm = treats[held];
         sc.scene.add(tm);
-        tm.scale.setScalar(held === 'carrot' ? 0.85 : 0.9);
+        tm.scale.setScalar(IN_HAND[held].bite);
         bite = { tm, k: held, t: 0 };
       }
       if (bite) {
@@ -161,14 +226,14 @@ export function treat3dGame(ctx) {
         sc.model.head.getWorldQuaternion(_hq);
         const side = v3(-1, 0, 0).applyQuaternion(_hq);
         const down = v3(0, -1, 0).applyQuaternion(_hq);
-        const carrot = bite.k === 'carrot';
+        const carrot = !!LONG[bite.k]; // (la carotte, la banane : en travers de ses lèvres)
         // (posée sur ses lèvres, model.mouth, et non sur le repère du museau : celui-ci est 4 à 7 cm plus bas et plus
         // en avant, et la carotte flottait sous le menton)
         bite.tm.position.copy(lips()).addScaledVector(down, (carrot ? 0.004 : 0.02) * S).addScaledVector(side, (carrot ? 0.055 : 0.02) * S);
         bite.tm.quaternion.copy(_hq);
         if (carrot) bite.tm.rotateY(0.25);
         const k = bite.t < 0.5 ? 1 : Math.max(0.05, 1 - (bite.t - 0.5) / 0.4);
-        bite.tm.scale.setScalar((carrot ? 0.85 : 0.9) * k);
+        bite.tm.scale.setScalar(IN_HAND[bite.k].bite * k);
         bite.tm.visible = bite.t < 0.88;
         if (bite.t > 0.9) {
           putInHand(bite.k);
@@ -185,7 +250,7 @@ export function treat3dGame(ctx) {
       // Paume ouverte vers le haut, les doigts vers sa bouche ; le bras vient de nous, d'en bas à droite.
       aimHand(hand, pos.clone().add(arm), target.clone().lerp(pos, 0.3).add(v3(0, 0.02, 0)), true);
       for (const [k, tm] of Object.entries(treats)) {
-        if (bite?.tm === tm) continue;
+        if (bite?.tm === tm || drop?.tm === tm) continue;
         tm.visible = k === held && !taken && !(ctx.done && s.given >= s.max);
       }
       // Le cheval : agité (il regarde autour de la main, hoche, gratte), puis sage (il regarde la main, oreilles en
@@ -210,7 +275,7 @@ export function treat3dGame(ctx) {
         m.ears = 'forward';
         m.lift = null;
       }
-      m.nuzzle = reach * 0.6;
+      m.nuzzle = reach * (refusing ? 0.3 : 0.6);
       m.chew = s.state === 'eat' ? 1 : Math.max(0, m.chew - dt);
       if (calm && s.state === 'eat' && reachT > 0.8 && Math.random() < dt * 1.5) m.nod = Math.max(m.nod, 0.4);
       snortIn -= dt;
@@ -239,10 +304,11 @@ export function treat3dGame(ctx) {
       g.roundRect(x, v.y0 + 8, w, 46, 16);
       g.fill();
       g.restore();
-      drawCountZone(g, x + 22, v.y0 + 31, s.given, s.n, s.max, TREAT_ICON[held] ?? '🍎');
+      drawCountZone(g, x + 22, v.y0 + 31, s.given, s.n, s.max, HORSE_TREATS[held] ?? '🍎');
     },
     destroy() {
       if (bite) bite.tm.parent?.remove(bite.tm);
+      if (drop) drop.tm.parent?.remove(drop.tm);
       sc.scene.remove(hand);
       for (const x of keep) x.dispose?.();
     },

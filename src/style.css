@@ -2515,6 +2515,15 @@ body.actv-nomove #touch-pad { display: none !important; }
 .beauty-list button { min-height: 44px; white-space: nowrap; }
 .beauty-banner { background: #f5ebdd; border-radius: var(--r-md); padding: 12px 16px; font-weight: 800; text-align: center; margin: 8px 0; animation: pop 0.35s ease-out; }
 .mg-btn.mg-color { flex: 1 1 0; min-width: 44px; padding-left: 0; padding-right: 0; font-size: var(--fs-xl); } /* les 6 couleurs sur une ligne */
+/* 🍐 Les friandises du cheval (food.js treatGame) : une rangée de dessins, « C'est bon ! » sur sa propre ligne, dessous ;
+   en paysage aussi (deux rangées de trois plutôt qu'une colonne de six boutons). */
+.mg-btn.mg-treat { flex: 1 1 0; min-width: 44px; padding-inline: 0; font-size: var(--fs-xl); }
+.mg-controls:has(> .mg-treat) > .mg-btn.stop { flex-basis: 100%; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .mg-controls:has(> .mg-treat) { flex-direction: row; flex-wrap: wrap !important; align-content: flex-end; }
+  .mg-controls > .mg-btn.mg-treat { flex: 1 1 28% !important; min-height: 44px; }
+  .mg-controls:has(> .mg-treat) > .mg-btn.stop { flex: 1 1 100% !important; }
+}
 .ribbon.red .rosette { --c: #d8402f; }
 /* Écharpe du plus bel animal : rosette tricolore dorée */
 .ribbon.champion .rosette { --c: #c98f4e; background: conic-gradient(#d8402f 0 120deg, #f6f4ee 120deg 240deg, #2f6fd8 240deg 360deg); box-shadow: 0 0 0 3px #c98f4e, 0 2px 6px rgba(0, 0, 0, 0.3); }

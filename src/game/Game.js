@@ -125,7 +125,7 @@ import { simRules } from '../sim/difficulty.js'; // 🌱 Facile / 🔥 Hardcore
 import { vitalEvents, deathAllowed, deathNoted, skipBlocked, emergencyVetFree, emergencyVetDone } from './vitals.js';
 import { remember, anniversaryDue, togetherSince, BOND_MEMORIES, PHOTO_MEMORIES, PHOTO, attachPhoto } from '../sim/memories.js'; // 📸 les souvenirs de ton cheval
 import { collectFact } from '../sim/horseFacts.js'; // 🃏 les cartes « Le savais-tu ? »
-import { quirksOf, discoverQuirk, spookCause, noteFear, QUIRK_BOND, calmFear, FEAR_CALM } from '../sim/horseQuirks.js'; // 🔍 ce que tu sais de lui
+import { quirksOf, discoverQuirk, spookCause, noteFear, QUIRK_BOND, calmFear, FEAR_CALM, learnTaste } from '../sim/horseQuirks.js'; // 🔍 ce que tu sais de lui
 import { doPraise, canPraise } from '../sim/praise.js'; // 🤚 « Bravo ! » / « Rassure-le » en selle
 import { matchyOf } from '../sim/matchy.js'; // 🎨 tout assorti : tapis, guêtres et bombe
 import { Beauty } from './Beauty.js'; // concours de beauté : préparation visible sur l'animal, présentation au juge
@@ -1583,6 +1583,13 @@ export class Game {
     this.ui.toast(t(`qk_found_${key}`, { name: a.name, g: a.sex, what }), 6000);
   }
 
+  /** 🍐 Tu sais maintenant s'il aime la friandise k (src/sim/horseQuirks.js learnTaste) : un petit mot s'il l'aime ou pas. */
+  tasteFound(a, k) {
+    const taste = learnTaste(a, k);
+    if (taste === 'like' || taste === 'dislike') this.ui.toast(t(`qk_found_${taste}`, { name: a.name, g: a.sex, what: t(`qk_${k}`) }), 5000);
+    return taste;
+  }
+
   /** Ton cheval du moment : celui que tu montes, sinon le dernier dont tu t'es occupé, sinon le plus proche de toi. */
   mainHorse() {
     const mine = this.profile.animals.filter((a) => a.species === 'horse' && !a.client && !a.guest);
@@ -2908,6 +2915,8 @@ export class Game {
     this.bondNews(a, stage0);
     // 🔍 Le mini-jeu a trouvé son coin préféré ou sa friandise préférée (opts.quirk) : la première fois, on le note.
     if (opts.quirk && discoverQuirk(a, opts.quirk)) this.quirkFound(a, opts.quirk);
+    // 🍐 Les friandises qu'il a goûtées ou refusées (opts.tastes) : tu sais maintenant s'il les aime (dans sa fiche).
+    for (const k of opts.tastes ?? []) this.tasteFound(a, k);
     this.xp('care');
     this.entities.get(a.id)?.emit(careEmoji(action, a));
     this.ui.refresh();

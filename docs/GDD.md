@@ -341,9 +341,17 @@ garrot 40 %, là où les chevaux se grattent l'un l'autre au pré ; l'encolure 2
 **friandise préférée** (la carotte ou la pomme) et sa **peur en balade** (les oiseaux, les sacs plastique, son ombre,
 les lapins). Dans sa fiche, « 🔍 Ce que tu sais de lui » : trois lignes en ❓ tant qu'on ne sait pas. En le caressant,
 le 💡 du coin préféré attend 8 secondes (au lieu de 3,5) tant qu'on ne le connaît pas ; gratté juste là, il tend la
-lèvre du haut. La friandise : deux boutons, 🥕 et 🍎 ; sa préférée, « Miam, sa préférée ! » et un 💖 (le nombre juste
+lèvre du haut. La friandise : une rangée de boutons, 🥕 et 🍎 d'abord ; sa préférée, « Miam, sa préférée ! » et un 💖 (le nombre juste
 ne change pas). En balade, 7 écarts sur 10 viennent de sa peur à lui : la deuxième fois, on a compris, puis le jeu
 rappelle de lui parler doucement. Chaque découverte : un petit mot 🔍, un souvenir et lien +2. Seulement tes chevaux.
+
+**Ses goûts secrets** (`tastesOf`, un tirage à part de son id : sa préférée ne change pas, même dans une vieille partie) :
+la rangée de la friandise propose aussi 🍐 la poire, 🍌 la banane, 🍪 le biscuit pour chevaux et, l'été seulement, 🍉 la
+pastèque. Chacune, il l'aime (« Miam, il aime ça ! », un 💕, elle compte), ça lui est égal (elle compte), ou il n'en veut pas :
+il la renifle, secoue la tête, elle tombe par terre et ne compte pas (« Essaie une autre friandise ! »). Chances
+(aime / égal / non) : poire 45/35/20, banane 35/35/30, biscuit 60/30/10, pastèque 50/30/20. Ce qu'on a appris est gardé
+dans `a.known.tastes` (une vieille partie n'en a pas : rien n'est su) et montré dans sa fiche (😋 aime aussi, 😐 ça lui
+est égal, 🙅 n'aime pas, ❓ tant qu'il en reste).
 
 ### « Bravo ! » et « Rassure-le » en selle (0.5, `src/sim/praise.js`)
 En balade libre, un bouton rond rose « 🤚 Bravo ! » apparaît à la place de ⬆️ (jamais de ⤴️ ; Espace au clavier) : 3

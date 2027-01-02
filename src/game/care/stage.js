@@ -414,7 +414,7 @@ export class CareStage {
     });
     // État de l'animal, lu à chaque image (les jeux l'écrivent) : voir life().
     this.st = { v: 0, moving: false, sleeping: false, sad: false, graze: 0, feeder: 0, turn: 0, fat: 1, ears: null, near: true };
-    this.mood = { look: null, lookAmt: 0, feeder: 0, chew: 0, ears: null, nod: 0, nuzzle: 0, lift: null, liftAmt: 0, happy: 0, annoyed: 0 };
+    this.mood = { look: null, lookAmt: 0, feeder: 0, chew: 0, ears: null, nod: 0, nuzzle: 0, lift: null, liftAmt: 0, happy: 0, annoyed: 0, shake: 0 };
     this.yaw = 0;
     this.pitch = 0;
     const w = a0(o.a?.weight);
@@ -783,6 +783,13 @@ export class CareStage {
     this.pitch = approachAngle(this.pitch, pitchT, dt, 0.4, 0.35);
     if (this.yaw) md.neck.quaternion.premultiply(_q.setFromAxisAngle(AXIS_Y, this.yaw * 0.7));
     if (this.yaw) md.head.quaternion.premultiply(_q.setFromAxisAngle(AXIS_Y, this.yaw * 0.3));
+    // Secouer la tête (« non merci » : une friandise qu'il n'aime pas, treat3d.js) : de petits allers-retours rapides.
+    if (m.shake > 0) {
+      // (la tête seule, autour de la nuque : l'encolure ne bouge pas, la tête reste dans l'image)
+      const sway = Math.sin(this.time * 18) * 0.12 * Math.min(1, m.shake * 2.5);
+      md.head.quaternion.premultiply(_q.setFromAxisAngle(AXIS_Y, sway));
+      m.shake = Math.max(0, m.shake - dt);
+    }
     let pitch = this.pitch;
     // Mâcher (petit mouvement de la tête), hocher de contentement, tendre le nez.
     if (m.chew > 0) pitch += Math.sin(this.time * 9) * 0.025 * m.chew;

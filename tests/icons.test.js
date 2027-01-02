@@ -53,6 +53,12 @@ describe('icônes de l\'interface', () => {
     expect(css).toMatch(/i-ico\[n='coin'\] \{ background: var\(--ic\)[^}]*!important;[^}]*mask: none; \}/); // (jamais reteinte)
   });
 
+  it('🍐 chaque friandise du cheval a son icône à elle (les boutons du jeu se reconnaissent)', () => {
+    const names = ['🥕', '🍎', '🍐', '🍌', '🍪', '🍉'].map(iconName);
+    expect(names).toEqual(['carrot', 'apple', 'pear', 'banana', 'biscuit', 'watermelon']);
+    for (const n of names) expect(ICON_SHAPES[n], n).toBeDefined();
+  });
+
   it('un blessé 🤕 a une tête triste, pas un thermomètre (« est tombé de cheval 🤕 ! »)', () => {
     expect(iconName('🤕')).toBe('sad');
     expect(iconName('🌡️')).toBe('thermo');

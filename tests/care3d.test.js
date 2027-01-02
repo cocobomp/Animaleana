@@ -24,7 +24,7 @@ beforeAll(async () => {
   pet3d = await import('../src/ui/minigames/pet3d.js');
   hoof = await import('../src/game/care/hoof.js');
   ration = await import('../src/ui/minigames/ration.js');
-});
+}, 60000); // (la scène 3D et tous ses modules : plus de 10 s à charger sur une machine chargée)
 
 describe('quand ouvrir la scène 3D', () => {
   it('le cheval : seulement si son modèle réaliste est chargé, et jamais avec ?care3d=off', () => {

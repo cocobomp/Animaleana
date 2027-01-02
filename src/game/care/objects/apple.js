@@ -83,9 +83,11 @@ function leaf() {
 /** kind : 'red' (le cheval) ou 'green' (le mouton) ; l'origine au milieu du fruit. */
 export function apple(keep, kind = 'red') {
   const std = (look) => keep(new THREE.MeshStandardMaterial(look));
-  return assembled(keep, (b) => {
+  const g = assembled(keep, (b) => {
     b.add(fruit(), std({ map: keep(skinTexture(kind)), roughness: 0.36 }));
     b.add(tendril([[0, 0.018, 0], [0.001, 0.032, 0], [0.006, 0.048, 0.002]], taper(0.0014, 0.0021), { segs: 6, sides: 7 }), std({ color: 0x5d4528, roughness: 0.9 }));
     b.add(leaf(), std({ color: 0x5f8238, roughness: 0.62, side: THREE.DoubleSide }), [0.003, 0.04, 0.001], [0, 0.7, 0.3]);
   });
+  g.name = 'pomme';
+  return g;
 }

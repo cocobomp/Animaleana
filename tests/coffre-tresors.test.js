@@ -330,4 +330,10 @@ describe('🗣️ textes FR et EN', () => {
       i18n.setLang('fr');
     }
   });
+  it('en français, les phrases du trésor vont aussi bien à un tapis (il) qu\'à une couverture (elle)', () => {
+    // (« rangé à la sellerie », « Il ne s'achète pas » : faux pour « Couverture royale »)
+    for (const k of ['dc_chestItem', 'tk_rewardChest', 'tk_rewardChestGolden']) {
+      expect(i18n.t(k), k).not.toMatch(/rangée?|\b(il|elle)\b/i);
+    }
+  });
 });

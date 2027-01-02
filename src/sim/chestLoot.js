@@ -9,7 +9,7 @@
 // Dans le profil (sauvegardé ; absent d'une ancienne partie, lu de façon tolérante) :
 //   chestLoot : ['padCherry', …] (les trésors déjà trouvés, dans l'ordre)
 
-import { seeded } from './rng.js';
+import { seeded, pickWeighted } from './rng.js';
 import { GEAR, giveGear, parseKey } from './gear.js';
 
 /** Les trésors du coffre : weight (plus c'est gros, plus il sort souvent) ; goldenOnly : seulement le coffre doré. */
@@ -41,17 +41,6 @@ export function hasTreasure(profile, id) {
 /** Combien de trésors du coffre tu as : { n, total }. */
 export const treasureCount = (profile) => ({ n: CHEST_ITEMS.filter((x) => hasTreasure(profile, x.id)).length, total: CHEST_ITEMS.length });
 
-/** Tirage pondéré (rng : entre 0 et 1). */
-function pickWeighted(list, r) {
-  const sum = list.reduce((s, x) => s + x.weight, 0);
-  let at = r * sum;
-  for (const x of list) {
-    at -= x.weight;
-    if (at < 0) return x;
-  }
-  return list[list.length - 1];
-}
-
 /**
  * Ce qu'il y a dans le coffre du jour day (golden : le coffre doré) : { item } (un trésor pas encore à toi) ou
  * { dup: 'bond' | 'xp' } (tout ce que ce coffre peut donner est déjà à toi). Ne change rien.
@@ -61,7 +50,7 @@ export function rollChest(profile, day, golden = false) {
   const can = CHEST_ITEMS.filter((x) => GEAR[x.id] && (golden || !x.goldenOnly) && !hasTreasure(profile, x.id));
   const rare = golden ? can.filter((x) => x.goldenOnly) : [];
   const list = rare.length ? rare : can;
-  if (list.length) return { item: pickWeighted(list, rng()).id };
+  if (list.length) return { item: pickWeighted(Object.fromEntries(list.map((x) => [x.id, x.weight])), rng) };
   return { dup: rng() < 0.5 ? 'bond' : 'xp' };
 }
 

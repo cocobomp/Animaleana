@@ -16,7 +16,7 @@ export const DIFF_FR = {
   diff_nowEasy: '🌱 C\'est fait : tu joues en Facile.',
   diff_isSandbox: '🏖️ Tu joues en bac à sable : l\'argent est illimité.',
   diff_toBudget: '🪙 Jouer avec un budget',
-  diff_toBudgetConfirm: 'Jouer avec un budget ? Tu gardes tes animaux et ta ferme, et tu commences avec {n} pièces. Tu les gagnes avec les petits boulots, les défis et les concours. Tu ne pourras pas revenir au bac à sable dans cette partie.',
+  diff_toBudgetConfirm: 'Jouer avec un budget ? Tu gardes tes animaux et ta ferme, et tu commences avec {n} pièces. Tu en gagnes d\'autres avec les petits boulots, les défis et les concours. Tu ne pourras pas revenir au bac à sable dans cette partie.',
   diff_nowBudget: '🪙 C\'est parti : tu as {n} pièces. À toi de bien les dépenser !',
   diff_weak: '⚠️ {name} est faible. Donne-lui à manger et à boire !',
   diff_critical: '🆘 {name} va très mal ! Vite, soigne-le !',

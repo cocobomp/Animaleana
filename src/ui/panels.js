@@ -738,8 +738,9 @@ function jobStreakCard(p, day, hour, jobs) {
 
 /**
  * 🎯 Les défis du jour (src/sim/dailyChallenges.js) : les défis de la ferme (⬜/✅, où tu en es, +10 🪙), le 🎁 coffre
- * surprise, et en lecture seule le défi de ton cheval (+30 🪙, +45 pour un défi d'expert). Rien n'est tiré ici (dailyTick et challengeTick s'en
- * chargent, avec leur annonce du matin) : pas encore tirés aujourd'hui, pas de ligne. Bac à sable : sans pièces.
+ * surprise, et en lecture seule le défi de ton cheval (+30 🪙, +45 pour un défi d'expert). Rien n'est tiré ici
+ * (dailyTick et challengeTick s'en chargent, avec leur annonce du matin) : pas encore tirés aujourd'hui, pas de ligne.
+ * Bac à sable : sans pièces.
  */
 function dailyCard(p, day, sandbox) {
   const st = dailyState(p, day);

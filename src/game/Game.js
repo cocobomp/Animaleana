@@ -1372,7 +1372,8 @@ export class Game {
   challengeCtx() {
     const p = this.profile;
     const here = p.animals.filter((a) => a.species === 'horse' && !a.client && !a.guest && a.location === p.place);
-    return { hour: this.hour, home: this.isHome, canRide: here.some((a) => canRide(a).ok), ...riderCtx(p) };
+    const canCall = here.some((a) => !a.lame && !a.sick); // (📣 il ne vient pas s'il a mal : src/sim/horseCall.js)
+    return { hour: this.hour, home: this.isHome, canRide: here.some((a) => canRide(a).ok), canCall, ...riderCtx(p) };
   }
 
   challengeTick() {

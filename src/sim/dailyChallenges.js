@@ -4,7 +4,8 @@
 // rapporte +10 🪙 ; les 2 faits, un 🎁 coffre surprise s'ouvre tout de suite (10 à 20 🪙 selon le jour, et un jour sur 7
 // le coffre doré : 30 🪙).
 // - Jamais sur la même chose que le défi du cheval du jour (caresser et caresser ton cheval comptent ensemble).
-// - Le défi du cheval reste à part (+30 🪙, inchangé) et ne compte pas pour le coffre : un cheval boiteux ne bloque rien.
+// - Le défi du cheval reste à part (+30 🪙, +45 pour un défi d'expert) et ne compte pas pour le coffre : un cheval
+//   boiteux ne bloque rien.
 // - Rien ne se perd : un défi pas fait ne coûte rien, le lendemain en apporte deux autres.
 // - Ce qui compte : ce qui est fait après le tirage (la statistique moins sa valeur au tirage, comme le défi du cheval).
 // - Ils grandissent avec toi, comme le défi du cheval : cavalier confirmé (isAdvanced, src/sim/horseChallenge.js), plus

@@ -370,7 +370,10 @@ describe('🏅 des défis de la ferme qui grandissent avec toi', () => {
     p.xp = xpForLevel(13);
     p.galops = { 1: 2 };
     expect(g.dailyCtx()).toMatchObject({ level: 13, galop: 1 });
-    expect(g.challengeCtx()).toMatchObject({ level: 13, galop: 1 });
+    expect(g.challengeCtx()).toMatchObject({ level: 13, galop: 1, canCall: true });
+    p.animals.find((a) => a.species === 'horse').lame = { cause: 'stone', foot: 0, hours: 0 }; // (il boite : ni monté, ni appelé)
+    expect(g.challengeCtx()).toMatchObject({ canRide: false, canCall: false });
+    p.animals.find((a) => a.species === 'horse').lame = null;
     Object.assign(p.stats, { cooldowns: 1, chores: 5, jobs: 5, wellDone3: 5 });
     p.challenge = { day: 5, id: 'cool1', base: 1, done: false };
     g.challengeTick();

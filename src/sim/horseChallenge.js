@@ -4,8 +4,8 @@
 // fiche : src/ui/panels.js.
 // Les défis grandissent avec toi : cavalier confirmé (niveau 6 ou Galop 2 : ADVANCED), plus de « caresse-le 3 fois »
 // (les défis de débutant prennent leur retraite : retire) mais des défis d'expert (tier 'expert' : appels parfaits,
-// cross sans faute, reprise à 70 %…), un peu mieux payés. Rien d'autre de possible aujourd'hui (cheval boiteux, loin
-// de la maison) : on retombe sur les défis de débutant.
+// cross sans faute, reprise à 70 %…), un peu mieux payés. Aucun défi d'expert possible aujourd'hui (cheval boiteux,
+// loin de la maison, pas encore assez fait) : les défis de débutant reviennent.
 //
 // Dans le profil (sauvegardé) : profile.challenge = { day, id, base (la statistique au début du jour), done }.
 
@@ -27,7 +27,8 @@ const basic = (s, c) => isAdvanced(c);
 /**
  * stat : la statistique du profil qui compte ; n : combien de plus aujourd'hui ; ready : déjà possible pour toi ;
  * when : possible aujourd'hui, là où tu es (ctx : { hour, home (à ta ferme : les troncs y sont), canRide (un de tes
- * chevaux peut être monté : pas boiteux, pas malade…), level, galop (riderCtx) } ; un champ absent ne bloque rien) ;
+ * chevaux peut être monté : pas boiteux, pas malade…), canCall (un de tes chevaux ici viendrait si tu l'appelles : ni
+ * boiteux ni malade), level, galop (riderCtx) } ; un champ absent ne bloque rien) ;
  * retire(stats, ctx) : plus tiré (tu as grandi) ; tier 'expert' : seulement pour un cavalier confirmé (isAdvanced).
  */
 export const CHALLENGES = [
@@ -36,7 +37,8 @@ export const CHALLENGES = [
   { id: 'treat2', icon: '🍎', stat: 'horse_treat', n: 2, ready: () => true, retire: basic },
   { id: 'ride2', icon: '🏇', stat: 'rides', n: 2, ready: (s) => (s.rides ?? 0) >= 1, when: (c) => c.canRide !== false },
   { id: 'canter1', icon: '🐎', stat: 'rideCanter', n: 1, ready: (s) => (s.rides ?? 0) >= 1, when: (c) => c.canRide !== false },
-  { id: 'call1', icon: '📣', stat: 'horse_came', n: 1, ready: (s) => (s.horse_pet ?? 0) >= 3 },
+  // (un cheval qui boite ou qui est malade ne vient pas quand on l'appelle : src/sim/horseCall.js)
+  { id: 'call1', icon: '📣', stat: 'horse_came', n: 1, ready: (s) => (s.horse_pet ?? 0) >= 3, when: (c) => c.canCall !== false },
   { id: 'post1', icon: '⬆️', stat: 'risingTrot', n: 1, ready: (s) => (s.horse_saddle ?? 0) >= 1, when: (c) => c.canRide !== false },
   { id: 'logs2', icon: '⤴️', stat: 'freeJumps', n: 2, ready: (s) => (s.rideCanter ?? 0) >= 1, when: (c) => c.canRide !== false && c.home !== false },
   // (une journée parfaite demande le foin du matin, avant 14 h : tiré l'après-midi, il serait impossible)
@@ -65,13 +67,15 @@ export const challengeDef = (id) => CHALLENGES.find((c) => c.id === id) ?? null;
 
 /**
  * Les défis possibles pour toi (d'après ce que tu as déjà fait et ton niveau), aujourd'hui, là où tu es (ctx : voir
- * CHALLENGES) ; sans les défis qui ont pris leur retraite, sauf s'il ne reste rien d'autre.
+ * CHALLENGES) ; sans les défis qui ont pris leur retraite, sauf si aucun défi d'expert n'est possible aujourd'hui (le
+ * cheval boite, tu es loin de la maison, tu ne montes pas encore assez) : alors ceux de débutant reviennent (sinon il
+ * ne resterait que « appelle-le », chaque jour).
  */
 export function readyChallenges(profile, ctx = {}) {
   const s = profile.stats ?? {};
   const now = CHALLENGES.filter((c) => c.ready(s) && (!c.when || c.when(ctx)) && (c.tier !== 'expert' || isAdvanced(ctx)));
-  const grown = now.filter((c) => !c.retire?.(s, ctx));
-  return grown.length ? grown : now;
+  if (!now.some((c) => c.tier === 'expert')) return now;
+  return now.filter((c) => !c.retire?.(s, ctx));
 }
 
 /** Le défi du jour day (tiré au hasard, mais toujours le même pour ce jour ; jamais celui d'hier si possible). */

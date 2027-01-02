@@ -162,9 +162,44 @@ describe('🏅 des défis qui grandissent avec toi', () => {
     const ctx = { hour: 15, home: false, canRide: false, ...riderCtx(p) };
     expect(readyChallenges(p, ctx).map((c) => c.id)).toEqual(BASIC);
     for (let d = 1; d <= 10; d++) expect(BASIC).toContain(todayChallenge(p, d, true, ctx).def.id);
-    // (un cheval qui vient quand on l'appelle : possible, donc pas de retour aux défis de débutant)
+  });
+
+  it('cheval boiteux chez un cavalier confirmé : pas « appelle-le » tous les jours (il ne viendrait pas), les défis de débutant', () => {
+    const p = veteran(xpForLevel(13));
+    // (il boite : ni monté, ni appelé ; aucun défi d'expert possible)
+    const lame = { hour: 15, home: true, canRide: false, canCall: false, ...riderCtx(p) };
+    expect(readyChallenges(p, lame).map((c) => c.id)).toEqual(BASIC);
+    for (let d = 1; d <= 20; d++) {
+      p.challenge = null;
+      expect(BASIC).toContain(todayChallenge(p, d, true, lame).def.id);
+    }
+    // (un cheval fatigué, pas blessé : il vient quand on l'appelle ; les défis de débutant reviennent à côté)
+    const tired = { ...lame, canCall: true };
+    expect(readyChallenges(p, tired).map((c) => c.id)).toEqual([...BASIC, 'call1']);
+    const seen = new Set();
+    for (let d = 1; d <= 30; d++) seen.add(pickChallenge(p, d, tired).id);
+    expect(seen.size).toBeGreaterThan(1);
+  });
+
+  it('confirmé sans défi d\'expert encore à sa portée (il n\'a presque pas monté) : les défis de débutant restent', () => {
+    const p = createProfile('Lou');
+    p.xp = xpForLevel(8); // (niveau 8 en soignant les animaux, presque sans monter)
+    Object.assign(p.stats, { rides: 1, horse_pet: 5 });
+    const ctx = { ...all, ...riderCtx(p) };
+    expect(readyChallenges(p, ctx).map((c) => c.id)).toEqual(expect.arrayContaining([...BASIC, 'ride2', 'call1']));
+    // (un seul défi d'expert possible suffit : ceux de débutant prennent leur retraite)
+    p.stats.cooldowns = 1;
+    const ready = readyChallenges(p, ctx).map((c) => c.id);
+    expect(ready).toContain('cool1');
+    for (const id of BASIC) expect(ready).not.toContain(id);
+  });
+
+  it('« appelle-le » jamais tiré si aucun cheval ici ne viendrait (il boite, il est malade), même pour un débutant', () => {
+    const p = createProfile('Lou');
     p.stats.horse_pet = 5;
-    expect(readyChallenges(p, ctx).map((c) => c.id)).toEqual(['call1']);
+    expect(readyChallenges(p, { canCall: false }).map((c) => c.id)).not.toContain('call1');
+    expect(readyChallenges(p, { canCall: true }).map((c) => c.id)).toContain('call1');
+    expect(readyChallenges(p, {}).map((c) => c.id)).toContain('call1'); // (sans canCall : rien ne bloque)
   });
 
   it('le même défi toute la journée et pour ce jour (tirage déterministe), même si le niveau monte entre-temps', () => {

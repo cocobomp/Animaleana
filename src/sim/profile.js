@@ -65,6 +65,9 @@ export const DEFAULT_AVATAR = {
   hat: false,
 };
 
+/** L'argent du début d'une partie en gestion (et d'une partie qui y passe : toManage). */
+export const START_MONEY = 500;
+
 export function createProfile(name, mode = 'sandbox', home = 'maison', difficulty = 'easy') {
   return {
     version: SAVE_VERSION,
@@ -77,7 +80,7 @@ export function createProfile(name, mode = 'sandbox', home = 'maison', difficult
     // Date de la dernière modification (mise à jour à chaque sauvegarde) : pour savoir, entre deux copies
     // d'une même partie (téléphone, ordinateur, fichier, plus tard un compte), laquelle est la plus récente.
     updatedAt: Date.now(),
-    money: 500,
+    money: START_MONEY,
     xp: 0,
     items: { ...STARTER_ITEMS },
     tools: [...STARTER_TOOLS], // matériel possédé (brosse, tondeuse…) // objets achetés (selles, couvertures…)
@@ -123,6 +126,18 @@ export function createProfile(name, mode = 'sandbox', home = 'maison', difficult
 }
 
 export const isSandbox = (p) => p.mode === 'sandbox';
+
+/**
+ * 🪙 « Jouer avec un budget » (Réglages) : une partie en bac à sable passe en gestion, avec l'argent du début
+ * (START_MONEY). Dans un seul sens : une partie en gestion ne revient jamais en bac à sable (false, rien ne change).
+ * Tout le reste est gardé : animaux, constructions, matériel, niveau.
+ */
+export function toManage(p) {
+  if (!p || !isSandbox(p)) return false;
+  p.mode = 'manage';
+  p.money = START_MONEY;
+  return true;
+}
 export const canAfford = (p, cost) => isSandbox(p) || p.money >= cost;
 
 export function spend(p, cost) {

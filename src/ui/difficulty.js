@@ -8,6 +8,7 @@ import { APP } from '../native/platform.js';
 import { askParent } from './parentGate.js';
 import { hardcoreOffered, isHardcore, switchToEasy, vitalStage, isCritical } from '../sim/difficulty.js';
 import { SPECIES } from '../sim/species.js';
+import { isSandbox, toManage, START_MONEY } from '../sim/profile.js';
 
 const MODE_ICON = { easy: '🌱', hardcore: '🔥' };
 const MEMORY_ICON = { neglect: '⭐', oldAge: '🌈', sold: '🤝' };
@@ -38,7 +39,10 @@ export function difficultyCards(ui, state, redraw) {
     m === 'hardcore' ? h('small', { class: 'diff-parent' }, t('diff_parent')) : null))));
 }
 
-/** Réglages : le mode de la partie et, en Hardcore, « Passer en Facile » (toujours permis). */
+/**
+ * Réglages : le mode de la partie et, en Hardcore, « Passer en Facile » (toujours permis) ; en bac à sable, « Jouer avec
+ * un budget » (passer en gestion, dans un seul sens : budgetSettings).
+ */
 export function difficultySettings(ui) {
   const p = ui.game.profile;
   const hard = isHardcore(p);
@@ -53,6 +57,27 @@ export function difficultySettings(ui) {
     h('h3', {}, t('diff_settings')),
     h('p', { class: 'note' }, t(hard ? 'diff_isHardcore' : 'diff_isEasy')),
     hard ? h('button', { class: 'big diff-to-easy', onClick: toEasy }, t('diff_toEasy')) : null,
+    budgetSettings(ui),
+  ];
+}
+
+/**
+ * 🪙 En bac à sable seulement : « Jouer avec un budget » (src/sim/profile.js toManage). Dans un seul sens : une fois en
+ * gestion, le bouton disparaît. Les animaux et la ferme restent ; l'argent repart de START_MONEY.
+ */
+export function budgetSettings(ui) {
+  const p = ui.game.profile;
+  if (!isSandbox(p)) return null;
+  const go = async () => {
+    if (!(await ui.confirm(t('diff_toBudgetConfirm', { n: START_MONEY })))) return;
+    if (!toManage(p)) return;
+    ui.game.save();
+    ui.toast(t('diff_nowBudget', { n: START_MONEY }));
+    ui.renderPanel();
+  };
+  return [
+    h('p', { class: 'note' }, t('diff_isSandbox')),
+    h('button', { class: 'big diff-to-budget', onClick: go }, t('diff_toBudget')),
   ];
 }
 

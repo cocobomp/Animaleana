@@ -39,6 +39,10 @@ export const COLORS = {
   orange: 0xe8731c, // (le tapis citrouille d'Halloween)
   blue: 0x2f62b8,
   brownWhite: 0x6b3c1c,
+  // (les trésors du coffre surprise, src/sim/chestLoot.js)
+  coral: 0xe8625a,
+  mint: 0x8fd3b6,
+  lemon: 0xf2d13c,
   ...CLASSIC_COLORS,
   ...WESTERN_COLORS,
 };
@@ -86,6 +90,12 @@ export const GEAR = {
   padCross: { emoji: '🟦', price: 60, species: ['horse'], slot: 'pad', type: 'pad', discipline: 'jumping', sizes: ALL, colors: ['navy'], fx: { comfort: 3 }, reward: 'project', trim: 0xe8731c },
   padDressage: { emoji: '⬛', price: 60, species: ['horse'], slot: 'pad', type: 'pad', discipline: 'dressage', sizes: ALL, colors: ['black'], fx: { comfort: 3 }, reward: 'project', trim: 0xc9a227 },
   padTrail: { emoji: '🟩', price: 60, species: ['horse'], slot: 'pad', type: 'pad', discipline: 'trail', sizes: ALL, colors: ['green'], fx: { comfort: 3 }, reward: 'project', trim: 0xb8793e },
+  // (trouvés dans le 🎁 coffre surprise des défis du jour, src/sim/chestLoot.js ; les deux derniers : le coffre doré)
+  padCherry: { emoji: '🍒', price: 40, species: ['horse'], slot: 'pad', type: 'pad', discipline: 'party', sizes: ALL, colors: ['coral'], fx: { comfort: 3 }, reward: 'chest', trim: 0xf4efe4 },
+  padMint: { emoji: '🍃', price: 40, species: ['horse'], slot: 'pad', type: 'pad', discipline: 'party', sizes: ALL, colors: ['mint'], fx: { comfort: 3 }, reward: 'chest', trim: 0x23395d },
+  padLemon: { emoji: '🍋', price: 40, species: ['horse'], slot: 'pad', type: 'pad', discipline: 'party', sizes: ALL, colors: ['lemon'], fx: { comfort: 3 }, reward: 'chest', trim: 0x5f9fd6 },
+  padLilac: { emoji: '💜', price: 40, species: ['horse'], slot: 'pad', type: 'pad', discipline: 'party', sizes: ALL, colors: ['lilac'], fx: { comfort: 3 }, reward: 'chest', trim: 0x6b3fa0 },
+  padStars: { emoji: '⭐', price: 60, species: ['horse'], slot: 'pad', type: 'pad', discipline: 'party', sizes: ALL, colors: ['navy'], fx: { comfort: 4 }, reward: 'chest', trim: 0xc9a227 },
   // --- Voltige (src/sim/vaulting.js) : le surfaix à deux poignées (avec ses enrênements), sur un tapis épais.
   // Le surfaix prend la place de la selle (on ne met pas les deux) ; le tapis de voltige est un tapis (emplacement pad).
   surcingle: { emoji: '🤸', price: 130, species: ['horse'], slot: 'surcingle', type: 'surcingle', discipline: 'vaulting', sizes: ALL, colors: ['black', 'brown', 'havana'], fx: {} },
@@ -97,6 +107,10 @@ export const GEAR = {
   blanketSummer: { emoji: '🦟', price: 45, species: ['horse'], slot: 'blanket', type: 'blanket', discipline: 'weather', sizes: ALL, colors: ['white', 'sky', 'pink', 'green'], fx: {}, weather: { flies: true, hotAt: 99 } },
   blanketRain: { emoji: '☔', price: 60, species: ['horse'], slot: 'blanket', type: 'blanket', discipline: 'weather', sizes: ALL, colors: ['green', 'navy', 'grey', 'purple'], fx: {}, weather: { rain: true, hotAt: 24 } },
   blanket: { emoji: '🧣', price: 70, species: ['horse'], slot: 'blanket', type: 'blanket', discipline: 'weather', sizes: ALL, colors: ['red', 'navy', 'green', 'purple', 'pink'], fx: {}, weather: { rain: true, snow: true, hotAt: 18 } },
+  // (trouvées dans le 🎁 coffre surprise : matelassées comme la couverture, avec leur galon ; la royale : le coffre doré)
+  blanketCandy: { emoji: '🍬', price: 70, species: ['horse'], slot: 'blanket', type: 'blanket', discipline: 'weather', sizes: ALL, colors: ['coral'], fx: {}, weather: { rain: true, snow: true, hotAt: 18 }, reward: 'chest', trim: 0xf4efe4 },
+  blanketForest: { emoji: '🌲', price: 70, species: ['horse'], slot: 'blanket', type: 'blanket', discipline: 'weather', sizes: ALL, colors: ['sage'], fx: {}, weather: { rain: true, snow: true, hotAt: 18 }, reward: 'chest', trim: 0x6e1f2e },
+  blanketRoyal: { emoji: '👑', price: 90, species: ['horse'], slot: 'blanket', type: 'blanket', discipline: 'weather', sizes: ALL, colors: ['burgundy'], fx: {}, weather: { rain: true, snow: true, hotAt: 18 }, reward: 'chest', trim: 0xc9a227 },
   // --- Licols et longes
   halter: { emoji: '🔗', price: 25, species: ['horse', 'cow', 'goat'], slot: 'halter', type: 'halter', discipline: 'everyday', sizes: ALL, colors: ['red', 'navy', 'green', 'purple', 'pink', 'sky', 'black'], fx: {} },
   halterLeather: { emoji: '🟫', price: 45, species: ['horse', 'cow', 'goat'], slot: 'halter', type: 'halter', discipline: 'show', sizes: ALL, colors: ['brown', 'havana', 'black'], fx: { tricks: 0.01, comfort: 1 } },
@@ -126,11 +140,11 @@ const withMore = (id, items = []) => [...items, ...(CLASSIC_ORDER[id] ?? []), ..
 export const TACK_CATEGORIES = [
   { id: 'saddle', emoji: '🏇', items: withMore('saddle', ['saddle', 'saddleDressage', 'saddleJump', 'saddleTrail', 'saddleWestern', 'saddlePony', 'saddleRace', 'saddleSide']) },
   { id: 'bridle', emoji: '🐴', items: withMore('bridle', ['bridle', 'bridleOlive', 'hackamore', 'doubleBridle']) },
-  { id: 'pad', emoji: '🟦', items: withMore('pad', ['saddlePad', 'gelPad', 'padPumpkin', 'padCross', 'padDressage', 'padTrail']) },
+  { id: 'pad', emoji: '🟦', items: withMore('pad', ['saddlePad', 'gelPad', 'padPumpkin', 'padCross', 'padDressage', 'padTrail', 'padCherry', 'padMint', 'padLemon', 'padLilac', 'padStars']) },
   { id: 'straps', emoji: '🏵️', items: withMore('straps') }, // colliers, sangle, étriers : avec la selle
   { id: 'vaulting', emoji: '🤸', items: ['surcingle', 'vaultPad'] }, // voltige
   { id: 'legs', emoji: '🧦', items: withMore('legs', ['boots', 'bellBoots']) },
-  { id: 'blanket', emoji: '🧣', items: withMore('blanket', ['blanketSummer', 'blanketRain', 'blanket', 'flyMask']) },
+  { id: 'blanket', emoji: '🧣', items: withMore('blanket', ['blanketSummer', 'blanketRain', 'blanket', 'blanketCandy', 'blanketForest', 'blanketRoyal', 'flyMask']) },
   { id: 'halter', emoji: '🔗', items: withMore('halter', ['halter', 'halterLeather', 'halterRope', 'neckRope']) },
   { id: 'groundwork', emoji: '🐴', items: GROUNDWORK_ORDER },
   { id: 'helmet', emoji: '⛑️', items: withMore('helmet', ['helmet', 'helmetSparkle']) },

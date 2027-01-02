@@ -883,7 +883,7 @@ export function blanketModel(id, color) {
   });
   mesh(g, geo, material);
   // Galon qui suit le bas (devant et derrière), sangles croisées, boucles de poitrail.
-  const trim = id === 'blanketSummer' ? 0x3a3a3a : 0xf1ede4;
+  const trim = GEAR[id]?.trim ?? (id === 'blanketSummer' ? 0x3a3a3a : 0xf1ede4); // (couvertures du coffre : leur galon)
   for (const sd of [1, -1]) {
     mesh(g, shared(`hem2:${sd}`, () => {
       const pts = [];

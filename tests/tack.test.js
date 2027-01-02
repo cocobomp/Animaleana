@@ -36,7 +36,9 @@ describe('catalogue de la sellerie', () => {
     const disciplines = TACK_CATEGORIES[0].items.map((id) => GEAR[id].discipline);
     expect(disciplines).toEqual(['mixed', 'dressage', 'jumping', 'trail', 'western', 'ponyclub', 'racing', 'sidesaddle', 'western', 'western']);
     expect(Object.values(GEAR).filter((d) => d.type === 'bridle').length).toBe(7);
-    expect(Object.values(GEAR).filter((d) => d.type === 'blanket').length).toBe(4);
+    expect(Object.values(GEAR).filter((d) => d.type === 'blanket' && !d.reward).length).toBe(4);
+    // (et 3 qui ne s'achètent pas : les trésors du coffre surprise, src/sim/chestLoot.js)
+    expect(Object.values(GEAR).filter((d) => d.type === 'blanket' && d.reward === 'chest').length).toBe(3);
   });
 
   it('le western est complet : selles, brides, tapis tissé, collier, jambes, chapeaux et un vrai casque', () => {

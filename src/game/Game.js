@@ -105,8 +105,9 @@ import { todayChallenge, challengeJustDone, challengeDef, challengeReward, rider
 import { newStars, starUnlock, starPerk } from '../sim/horseStars.js'; // ⭐ ses étoiles
 import {
   GEAR, buyGear, equip, unequip, rideGear, tackUpForRide, starterTack, feltWeather, canLead, canLeash, equipHelmet, riderHelmet, LEASH_LEN,
-  unsaddle, saddleUp, unbridle, bridleUp, removeVaultGear,
+  unsaddle, saddleUp, unbridle, bridleUp, removeVaultGear, sizeFor,
 } from '../sim/gear.js';
+import { openChest, CHEST_DUP } from '../sim/chestLoot.js'; // 🎁 le trésor du coffre surprise
 import { PEN, FIELD } from './AnimalEntity.js';
 import { Activities } from './Activities.js'; // activités : saut, balade, agility, spectacles, concours
 import { Valley } from './Valley.js'; // 🏮 la vallée autour de la ferme
@@ -1449,13 +1450,35 @@ export class Game {
       this.ui.celebrate?.({ word: t('cel_challenge') }); // 🎉 « Défi réussi ! »
       return;
     }
-    // 🎁 Les 2 défis faits : le coffre s'ouvre tout de suite (un jour sur 7, le coffre doré).
+    // 🎁 Les 2 défis faits : le coffre s'ouvre tout de suite (un jour sur 7, le coffre doré). Dedans : un trésor
+    // (src/sim/chestLoot.js, aussi en bac à sable), et les pièces en gestion.
     earn(p, r.chest);
     addStat(p, 'chests');
     audio.ui('levelUp');
     const golden = chestGolden(r.chest);
-    this.ui.toast(`${t(golden ? 'dc_chestGolden' : 'dc_chest')}${sandbox ? '' : ` +${r.chest} 🪙`}`, 8000);
+    const inside = this.chestTreasure(golden);
+    this.ui.toast(`${t(golden ? 'dc_chestGolden' : 'dc_chest')} ${inside}${sandbox ? '' : ` +${r.chest} 🪙`}`, 9000);
     this.ui.celebrate?.({ word: t(golden ? 'cel_chestGolden' : 'cel_chest'), big: true });
+    this.save?.();
+  }
+
+  /**
+   * 🎁 Le trésor du coffre (src/sim/chestLoot.js) : un tapis ou une couverture rangé à la sellerie, à la taille de ton
+   * cheval ; tout déjà trouvé : un câlin pour ton cheval (+lien) ou de l'expérience. Renvoie la phrase du toast.
+   */
+  chestTreasure(golden) {
+    const p = this.profile;
+    const horse = this.mainHorse();
+    const r = openChest(p, this.day, golden, (id) => (horse ? sizeFor(id, horse) : undefined));
+    if (r.item) return t('dc_chestItem', { item: `${GEAR[r.item].emoji} ${t(`gear_${r.item}`)}` });
+    if (r.dup === 'bond' && horse) {
+      const s0 = bondStage(horse);
+      horse.bond = Math.min(100, (horse.bond ?? 0) + CHEST_DUP.bond);
+      this.bondNews(horse, s0);
+      return t('dc_chestBond', { name: horse.name, g: horse.sex });
+    }
+    this.xp(CHEST_DUP.xp);
+    return t('dc_chestXp');
   }
 
   /**

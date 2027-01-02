@@ -35,7 +35,9 @@ bouton cité existe dans le jeu, et que les versions d'iOS et d'Android annoncé
 `Object.hasOwn`). En dessous, l'appli resterait bloquée sur l'écran de chargement. Cela n'écarte aucun appareil de plus
 qu'iOS 16.0 (iPhone 8 et plus récents). Pour descendre plus bas, il faudrait d'abord retirer ces usages du code. Sur
 Android, le jeu demande une « Android System WebView » récente (Chromium 99 au moins, pour `roundRect`) : c'est le cas de
-tout appareil mis à jour par le Play Store.
+tout appareil mis à jour par le Play Store. Si elle est plus vieille (`android.minWebViewVersion: 99` dans
+`capacitor.config.json`), ou si la page du jeu ne se charge pas, l'appli ouvre `public/webview.html`
+(`server.errorPath`) : une page sans script, en français puis en anglais, qui dit quoi mettre à jour.
 
 **À ne jamais changer** après le premier envoi aux stores :
 - l'identifiant `com.cocobomp.madichelle` (`capacitor.config.json`, Xcode, `android/app/build.gradle`) : c'est

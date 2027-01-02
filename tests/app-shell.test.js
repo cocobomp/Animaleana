@@ -773,6 +773,21 @@ describe('📐 marges de sécurité : les variables de Capacitor d\'abord, env()
     expect(swift).toContain('getBoolean("hidden"');
     expect(read('index.html')).toMatch(/viewport-fit=cover/); // (le « cover » annoncé)
   });
+
+  it('WebView Android trop vieille (ou page qui ne charge pas) : une page qui explique quoi faire, pas un écran vide', () => {
+    const cfg = JSON.parse(read('capacitor.config.json'));
+    // 99 : canvas roundRect (src/game/AnimalEntity.js) n'existe qu'à partir de Chromium 99.
+    expect(cfg.android.minWebViewVersion).toBe(99);
+    expect(cfg.server.errorPath).toBe('webview.html');
+    const java = read('node_modules/@capacitor/android/capacitor/src/main/java/com/getcapacitor/CapConfig.java');
+    for (const k of ['"android.minWebViewVersion"', '"server.errorPath"']) expect(java, k).toContain(k);
+    const page = read('public/webview.html');
+    expect(page).not.toMatch(/<script/i); // (doit s'ouvrir sur une très vieille WebView)
+    expect(page).not.toMatch(/https?:\/\//); // (aucun lien vers un autre site)
+    expect(page).toContain('Android System WebView');
+    expect(page).toContain('lang="fr"');
+    expect(page).toContain('lang="en"');
+  });
 });
 
 // ---------------------------------------------------------------- projets natifs

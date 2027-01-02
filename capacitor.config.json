@@ -5,7 +5,8 @@
   "server": {
     "hostname": "localhost",
     "androidScheme": "https",
-    "iosScheme": "capacitor"
+    "iosScheme": "capacitor",
+    "errorPath": "webview.html"
   },
   "backgroundColor": "#2f5a46",
   "ios": {
@@ -13,7 +14,8 @@
     "backgroundColor": "#2f5a46"
   },
   "android": {
-    "backgroundColor": "#2f5a46"
+    "backgroundColor": "#2f5a46",
+    "minWebViewVersion": 99
   },
   "plugins": {
     "SplashScreen": {

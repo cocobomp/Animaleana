@@ -401,10 +401,10 @@ export class Tutorial {
     if (performance.now() < this.cheerUntil) return;
     const text = this.stepText(step);
     const hint = this.subHint(step);
-    const key = `${step.id}|${text}|${hint}|${getLang()}`;
+    const { n, total } = stepNumber(this.profile.tutorial);
+    const key = `${step.id}|${n}/${total}|${text}|${hint}|${getLang()}`; // (le total peut changer : src/sim/tutorial.js replan)
     if (key !== this.bubbleKey) {
       this.bubbleKey = key;
-      const { n, total } = stepNumber(this.profile.tutorial);
       const okLabel = step.id === 'welcome' ? t('tuto_go') : step.id === 'end' ? t('tuto_thanks') : 'OK';
       // Au clavier : le bouton de la bulle choisi avec Tab (« Passer le tutoriel », OK) garde le focus
       // quand la bulle est redessinée (avant, il retombait sur la page, par exemple après « Annuler »).

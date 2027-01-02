@@ -82,7 +82,7 @@ import { SoftLeash } from './models/softLeash.js'; // 🦮
 import { updateTread } from './models/treadGrass.js';
 import { openRidingSchool } from '../ui/ridingSchool.js'; // 🧑‍🏫
 import { PLACES, rollWeather, temperature, checkTravel, TRAVEL_MODES, placeSeason, weatherKey, previousWeather, WEATHER_BLOCK_H } from '../sim/places.js';
-import { rainbowStrength, RAINBOW_SEEN } from '../sim/skyWonders.js'; // 🌈 l'arc-en-ciel après la pluie
+import { rainbowStrength, RAINBOW_SEEN, followSky, rainbowSince } from '../sim/skyWonders.js'; // 🌈 l'arc-en-ciel après la pluie
 import { placeRainbowPhotoCamera } from './rainbow.js';
 import { muddyGround } from '../sim/legMud.js'; // 🧦 ses chaussettes de boue
 import { adoptionPrice, animalPrice, stageAgeDays } from '../sim/adoption.js';
@@ -880,6 +880,7 @@ export class Game {
     for (const a of profile.animals) {
       if (a.species === 'horse' && !a.client && !a.guest && a.location === profile.place && a.gear?.bridle && !a.gear.saddle) unbridle(profile, a, { home: this.isHome });
     }
+    this.skyWas = null; // 🌈 (une autre partie : le ciel de la précédente ne compte pas)
     this.loadPlace(profile.place, { onScenery: () => this.askScenery() });
     this.running = true;
     this.arrivedAt = performance.now();
@@ -1245,30 +1246,30 @@ export class Game {
     const key = weatherKey(this.day, this.hour, forced?.weather);
     if (key === this.weatherKey) return;
     this.weatherKey = key;
-    const was = this.skyWas;
     this.weather = forced?.weather ?? rollWeather(this.skyPlace, this.season, key);
     this.weather3d.set(this.weather);
-    // 🌈 Le temps qu'on a vu changer (la pluie qui s'arrête) : au même endroit, sans avoir sauté d'heures (un dodo, un
-    // voyage) ; sinon rainbowSky se fie à la tranche d'avant.
+    // 🌈 Le temps qu'on a vu changer (la pluie qui s'arrête) : src/sim/skyWonders.js followSky.
     const block = this.day * (24 / WEATHER_BLOCK_H) + Math.floor(this.hour / WEATHER_BLOCK_H);
-    const seen = was && was.place === this.skyPlace && block - was.block <= 1;
-    const ended = seen && was.weather !== this.weather ? { weather: was.weather, at: this.profile.clock } : null;
-    this.skyWas = { place: this.skyPlace, block, weather: this.weather, ended: ended ?? (seen ? was.ended : null) };
+    const clock = this.profile.clock;
+    this.skyWas = followSky(this.skyWas, { place: this.skyPlace, block, weather: this.weather, clock, blockStart: clock - (this.hour % WEATHER_BLOCK_H) * 60 });
   }
 
-  /**
-   * 🌈 Pour src/sim/skyWonders.js : la météo d'avant et depuis quand elle a cessé. Vue changer pendant la partie : celle-là ;
-   * sinon la tranche de 6 h d'avant (une partie ouverte juste après la pluie a aussi son arc-en-ciel).
-   */
+  /** 🌈 Pour src/sim/skyWonders.js rainbowAt : la météo d'avant et depuis quand elle a cessé (rainbowSince). */
   rainbowSky(sunElevDeg) {
-    const ended = this.skyWas?.ended;
-    if (ended) return { prevWeather: ended.weather, weather: this.weather, sunElevDeg, minutesIntoBlock: this.profile.clock - ended.at };
-    const prevKey = `${this.skyPlace}-${this.season}-${this.weatherKey}`;
-    if (this.prevSkyKey !== prevKey) {
-      this.prevSkyKey = prevKey;
+    const clock = this.profile.clock;
+    this.prevSkyOf ??= () => this.previousSky();
+    const since = rainbowSince(this.skyWas, { clock, blockStart: clock - (this.hour % WEATHER_BLOCK_H) * 60, previous: this.prevSkyOf });
+    return { ...since, weather: this.weather, sunElevDeg };
+  }
+
+  /** 🌈 La tranche de 6 h d'avant, tirée au sort (src/sim/places.js previousWeather) : calculée une fois par tranche. */
+  previousSky() {
+    const key = `${this.skyPlace}-${this.season}-${this.weatherKey}`;
+    if (this.prevSkyKey !== key) {
+      this.prevSkyKey = key;
       this.prevSky = previousWeather(this.skyPlace, this.season, this.day, this.hour);
     }
-    return { prevWeather: this.prevSky, weather: this.weather, sunElevDeg, minutesIntoBlock: (this.hour % WEATHER_BLOCK_H) * 60 };
+    return this.prevSky;
   }
 
   /**
@@ -1566,6 +1567,7 @@ export class Game {
         if (rainbow) {
           const others = this.allEntities().filter((x) => x !== e && x.position).map((x) => x.position);
           saved = placeRainbowPhotoCamera(this.camera, e, this.world, { sunDir: this.world.sunDir, band: sh / src.height, others });
+          this.world.rainbow?.forPhoto(true);
           if (hidden) avatar.visible = true;
         } else if (mounted) {
           const sun = this.world?.sun;
@@ -1577,6 +1579,7 @@ export class Game {
         ctx.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
       } finally {
         restorePhotoCamera(this.camera, saved);
+        if (rainbow) this.world.rainbow?.forPhoto(false);
         if (hidden) avatar.visible = false;
       }
       if (!attachPhoto(prof, a, id, c.toDataURL('image/jpeg', PHOTO.q))) return;

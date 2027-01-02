@@ -3,10 +3,10 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { rainbowAt, rainbowStrength, RAINBOW, RAINBOW_SEEN } from '../src/sim/skyWonders.js';
+import { rainbowAt, rainbowStrength, RAINBOW, RAINBOW_SEEN, followSky, rainbowSince } from '../src/sim/skyWonders.js';
 import { weatherKey, previousWeather, rollWeather, PLACES } from '../src/sim/places.js';
 import { MEMORIES, PHOTO_MEMORIES } from '../src/sim/memories.js';
-import { placeRainbowPhotoCamera } from '../src/game/rainbow.js';
+import { placeRainbowPhotoCamera, createRainbow, PHOTO_BOOST } from '../src/game/rainbow.js';
 
 let i18n;
 beforeAll(async () => {
@@ -109,6 +109,62 @@ describe('🌈 la météo de la tranche d\'avant (src/sim/places.js)', () => {
   });
 });
 
+describe('🌈 le ciel vu pendant la partie (followSky, rainbowSince)', () => {
+  // (une tranche de 6 h = 360 minutes ; la tranche n commence à n × 360)
+  const at = (was, block, weather, minutes = 0) => followSky(was, { place: 'maison', block, weather, clock: block * 360 + minutes, blockStart: block * 360 });
+  const since = (st, block, minutes, previous = () => 'rain') => rainbowSince(st, { clock: block * 360 + minutes, blockStart: block * 360, previous });
+  const shows = (st, block, minutes, previous) => rainbowAt({ ...since(st, block, minutes, previous), weather: st.weather, sunElevDeg: 20 });
+
+  it('la partie vient de s\'ouvrir : on se fie à la tranche d\'avant tirée au sort', () => {
+    const st = at(null, 10, 'clear', 30);
+    expect(st.known).toBe(false);
+    expect(since(st, 10, 30)).toEqual({ prevWeather: 'rain', minutesIntoBlock: 30 });
+    expect(shows(st, 10, 30)).toBe(true);
+    expect(shows(st, 10, 30, () => 'clear')).toBe(false);
+  });
+
+  it('la pluie s\'arrête au changement de tranche, sous nos yeux : l\'arc-en-ciel, pendant moins d\'une heure', () => {
+    let st = at(null, 10, 'rain', 200);
+    st = at(st, 11, 'clear', 0.5);
+    expect(st.ended).toEqual({ weather: 'rain', at: 11 * 360 });
+    expect(shows(st, 11, 20)).toBe(true);
+    expect(shows(st, 11, 61)).toBe(false);
+  });
+
+  it('un orage d\'événement qui finit au milieu d\'une tranche : l\'arc-en-ciel part de ce moment-là', () => {
+    let st = at(null, 10, 'clear', 10);
+    st = at(st, 10, 'storm', 60); // (l'événement impose l'orage)
+    st = at(st, 10, 'clear', 150); // (il finit)
+    expect(st.ended).toEqual({ weather: 'storm', at: 10 * 360 + 150 });
+    expect(shows(st, 10, 170)).toBe(true);
+    expect(shows(st, 10, 215)).toBe(false);
+    // (encore là au changement de tranche, s'il ne pleut pas : le même arc-en-ciel)
+    const next = at(st, 11, 'clear', 0);
+    expect(next.ended).toEqual(st.ended);
+  });
+
+  it('vu sans pluie : pas d\'arc-en-ciel, même si la tranche d\'avant tirée au sort était pluvieuse (un événement l\'a cachée)', () => {
+    let st = at(null, 10, 'clear', 200); // (une canicule impose le beau temps ; le tirage disait pluie)
+    st = at(st, 11, 'clear', 0);
+    expect(st.known).toBe(true);
+    expect(shows(st, 11, 20, () => 'rain')).toBe(false);
+  });
+
+  it('un petit boulot de 2 h par-dessus le changement de tranche : la pluie a cessé au début de la tranche, pas au retour', () => {
+    let st = at(null, 10, 'rain', 300);
+    st = at(st, 11, 'clear', 60 + 20); // (revenu 80 minutes après le début de la tranche)
+    expect(st.ended.at).toBe(11 * 360);
+    expect(shows(st, 11, 80)).toBe(false);
+  });
+
+  it('un dodo (plusieurs tranches), un autre lieu, ou une autre partie plus tôt : on ne sait plus rien', () => {
+    const rain = at(null, 10, 'rain', 300);
+    expect(at(rain, 13, 'clear', 20)).toMatchObject({ known: false, ended: null });
+    expect(followSky(rain, { place: 'islande', block: 11, weather: 'clear', clock: 11 * 360, blockStart: 11 * 360 })).toMatchObject({ known: false, ended: null });
+    expect(at(rain, 4, 'clear', 20)).toMatchObject({ known: false, ended: null });
+  });
+});
+
 describe('🌈 le souvenir et ses textes', () => {
   it('un souvenir avec sa photo, et ses textes en français et en anglais', () => {
     const { t, setLang } = i18n;
@@ -174,6 +230,32 @@ describe('📸 la photo de l\'arc-en-ciel (placeRainbowPhotoCamera)', () => {
     const u = ((mid.x - q.x) * d.x + (mid.z - q.z) * d.z) / d.lengthSq();
     const closest = new THREE.Vector3(q.x + d.x * u, 0, q.z + d.z * u);
     expect(u <= 0.05 || u >= 0.9 || closest.distanceTo(mid.clone().setY(0)) > 1).toBe(true);
+  });
+
+  it('un autre cheval juste à côté de la caméra (il prenait tout un côté de la photo) : la photo se prend d\'ailleurs', () => {
+    const sunDir = new THREE.Vector3(0, 0.34, 1).normalize();
+    const cam = new THREE.PerspectiveCamera(60, 1, 0.1, 5000);
+    placeRainbowPhotoCamera(cam, horse, world, { sunDir, band: 1 });
+    const first = cam.position.clone();
+    const beside = first.clone().add(new THREE.Vector3(1.2, 0, 0.8)); // (à côté, pas sur la ligne de visée)
+    placeRainbowPhotoCamera(cam, horse, world, { sunDir, band: 1, others: [beside] });
+    expect(Math.hypot(cam.position.x - beside.x, cam.position.z - beside.z)).toBeGreaterThan(2.5);
+  });
+
+  it('le temps de la prise, l\'arc plus franc ; puis comme avant (et rien s\'il n\'y a pas d\'arc-en-ciel)', () => {
+    const rb = createRainbow();
+    const u = rb.mesh.material.uniforms.uStrength;
+    rb.show(0.8, new THREE.Vector3(1, 2, 3), new THREE.Vector3(0, 0.3, 1).normalize());
+    expect(rb.mesh.visible).toBe(true);
+    expect(rb.mesh.position.toArray()).toEqual([1, 2, 3]);
+    rb.forPhoto(true);
+    expect(u.value).toBeCloseTo(0.8 * PHOTO_BOOST);
+    rb.forPhoto(false);
+    expect(u.value).toBeCloseTo(0.8);
+    rb.show(0, new THREE.Vector3(), new THREE.Vector3(0, 0.3, 1).normalize());
+    expect(rb.mesh.visible).toBe(false);
+    rb.forPhoto(true);
+    expect(u.value).toBeCloseTo(0.8); // (caché : on n'y touche pas)
   });
 
   it('pas dans un bâtiment : de l\'autre côté, ou plus près', () => {

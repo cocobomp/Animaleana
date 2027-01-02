@@ -41,5 +41,34 @@ export function rainbowStrength(s) {
   return time * sun * (s.weather === 'cloudy' ? RAINBOW.cloudy : 1);
 }
 
+/**
+ * Le ciel vu pendant la partie (src/game/Game.js updateWeather, à chaque nouvelle clé de météo) : was, l'état d'avant
+ * (ou null) ; place : le lieu du ciel ; block : le numéro de la tranche de 6 h (jour × 4 + tranche) ; weather : la météo
+ * de maintenant ; clock : maintenant, et blockStart : le début de la tranche (minutes de jeu). Renvoie le nouvel état :
+ * known (on a vu la tranche commencer, ou la météo changer : la tranche d'avant tirée au sort ne compte plus) et ended
+ * ({ weather, at } : la météo qui vient de cesser, et quand). Un saut de plusieurs tranches (un dodo, un voyage), un
+ * autre lieu ou une autre partie : on ne sait plus rien.
+ */
+export function followSky(was, { place, block, weather, clock, blockStart }) {
+  const seen = !!was && was.place === place && block >= was.block && block - was.block <= 1;
+  if (!seen) return { place, block, weather, known: false, ended: null };
+  const isNewBlock = block > was.block;
+  const changed = was.weather !== weather;
+  // (une nouvelle tranche : le temps a changé à son début, même si on l'a vu un peu après, au retour d'un petit boulot)
+  const ended = changed ? { weather: was.weather, at: isNewBlock ? blockStart : clock } : was.ended;
+  return { place, block, weather, known: was.known || isNewBlock || changed, ended };
+}
+
+/**
+ * Pour rainbowAt : la météo d'avant et depuis combien de minutes elle a cessé. state : followSky ; previous() : la
+ * tranche d'avant tirée au sort (src/sim/places.js previousWeather), seulement si on n'a rien vu (une partie ouverte
+ * juste après la pluie a aussi son arc-en-ciel). Vu sans changement : pas de « météo d'avant ».
+ */
+export function rainbowSince(state, { clock, blockStart, previous }) {
+  if (state?.ended) return { prevWeather: state.ended.weather, minutesIntoBlock: clock - state.ended.at };
+  if (state?.known) return { prevWeather: null, minutesIntoBlock: clock - blockStart };
+  return { prevWeather: previous(), minutesIntoBlock: clock - blockStart };
+}
+
 /** Assez net pour qu'on le remarque (le toast, le souvenir 'firstRainbow' et sa photo). */
 export const RAINBOW_SEEN = 0.5;

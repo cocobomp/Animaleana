@@ -10,6 +10,8 @@ const INNER = 30; // (degrés : le bord de la bande, du côté du soleil…)
 const OUTER = 56; // (… et de l'autre côté, après le second arc)
 const SEGMENTS = 160;
 const ROWS = 4;
+/** Sur la photo du souvenir : l'arc plus franc (assez pour que le principal soit presque opaque, le second reste pâle). */
+export const PHOTO_BOOST = 1.7;
 /** Dessiné après les nuages (cloudSprites.js CLOUDS_ORDER), avant le reste des choses transparentes. */
 export const RAINBOW_ORDER = -10;
 
@@ -95,10 +97,12 @@ export function createRainbow() {
   mesh.matrixAutoUpdate = true;
   const anti = new THREE.Vector3();
   const Z = new THREE.Vector3(0, 0, 1);
+  let shown = 0;
   return {
     mesh,
     /** strength : 0 à 1 (src/sim/skyWonders.js rainbowStrength) ; eye : la caméra ; sunDir : vers le soleil. */
     show(strength, eye, sunDir) {
+      shown = strength;
       mesh.visible = strength > 0.001;
       if (!mesh.visible) return;
       material.uniforms.uStrength.value = strength;
@@ -106,10 +110,17 @@ export function createRainbow() {
       mesh.quaternion.setFromUnitVectors(Z, anti);
       mesh.position.copy(eye);
     },
+    /**
+     * 📸 Pour la photo du souvenir (192 × 120, en JPEG) : l'arc, fin, s'y perdait presque ; le temps de la prise, plus
+     * franc (PHOTO_BOOST), puis remis comme avant (on = false).
+     */
+    forPhoto(on) {
+      if (mesh.visible) material.uniforms.uStrength.value = on ? Math.min(1, shown) * PHOTO_BOOST : shown;
+    },
   };
 }
 
-const PHOTO = { fov: 56, back: 6.5, aside: 1.6, eye: 1.6, pitchMin: 8, pitchMax: 18 };
+const PHOTO = { fov: 56, back: 6.5, aside: 1.6, eye: 1.6, pitchMin: 8, pitchMax: 18, near: 2.5 };
 
 /**
  * 📸 La photo du souvenir 'firstRainbow' (src/game/Game.js memoryPhoto) : dos au soleil, un peu derrière et à côté du
@@ -136,8 +147,10 @@ export function placeRainbowPhotoCamera(cam, subject, world, { sunDir, band = 1,
     }
     return false;
   };
-  // (un autre animal à moins d'un mètre de la ligne de visée, entre la caméra et le cheval)
+  // (un autre animal à moins d'un mètre de la ligne de visée, entre la caméra et le cheval ; ou juste à côté de la
+  // caméra : il prenait tout un côté de la photo)
   const blocked = (q) => others.some((o) => {
+    if (Math.hypot(o.x - q.x, o.z - q.z) < PHOTO.near * sc) return true;
     const dx = p.x - q.x;
     const dz = p.z - q.z;
     const L2 = dx * dx + dz * dz;

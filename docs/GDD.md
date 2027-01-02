@@ -391,6 +391,16 @@ sous ses flots. 7 fers à collectionner, un nouveau chaque jour : de devant (ron
 derrière, il soutient les talons), en aluminium (très léger, pour les courses). Les 7 : 50 🪙 (en gestion), lien +3 et
 un souvenir ; ensuite, le fer du jour rapporte 5 🪙. « 🍀 Fers porte-bonheur » dans le carnet du cavalier.
 
+### Le bonhomme de neige (0.5, `src/sim/snowman.js`, `src/game/Snowman.js`)
+Quand la neige tient bien au sol (au moins 0,45 : la vieille neige de décembre et janvier, ou une bonne chute), un tas
+de neige attend devant la maison, devant le banc (loin de la porte et du sapin de Noël). À pied, le bouton vert y pose
+une pièce à chaque fois : « Faire un bonhomme de neige » (la grosse boule), le ventre, la tête, le nez en carotte et
+les yeux en cailloux (et trois boutons), puis l'écharpe, à la couleur de ton pull. Fini, l'animal le plus proche (tes
+chevaux d'abord) vient le voir, une fois : ⛄, et pour ton cheval, un souvenir avec sa photo. Quand la neige s'en va
+(moins de 0,3), il rapetisse et penche ; en dessous de 0,08, il a fondu, et tout recommence à la neige suivante (il ne
+regrossit pas). « ⛄ Bonshommes de neige » dans le carnet du cavalier. Dans le profil : `snowman` (absent = pas de
+bonhomme, les anciennes parties aussi).
+
 ### Les Galops (0.5, `src/sim/galops.js`, `src/ui/galops.js`)
 Les examens des cavaliers dans les clubs français, en plus simple : Galop 1 « Je découvre mon cheval » (le caresser,
 le panser, foin, eau, le monter), Galop 2 « Je m'occupe de lui » (le seller soi-même, galoper, une leçon de saut, une

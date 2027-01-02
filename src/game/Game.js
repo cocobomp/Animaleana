@@ -114,6 +114,7 @@ import { FreeJumps } from './FreeJumps.js'; // ⤴️ sauter des troncs en balad
 import { nearFocus } from './nearFocus.js'; // 👆 l'animal (ou la porte) du bouton vert
 import { Halloween } from './Halloween.js'; // 🎃 la fête d'Halloween au poney-club (fin octobre)
 import { LuckyShoes } from './LuckyShoes.js'; // 🍀 le fer porte-bonheur du jour, sur le chemin de balade
+import { Snowman } from './Snowman.js'; // ⛄ le bonhomme de neige de la cour
 import { Babies } from './Babies.js'; // 🍼 les petits : rencontres, attente, naissances
 import { OpenDay } from './OpenDay.js'; // 🎪 portes ouvertes : planches, décorations, visiteurs, chiens du refuge
 import { memorialEntry } from '../sim/pedigree.js'; // 🌳 (les Souvenirs gardent la fiche de famille)
@@ -337,6 +338,7 @@ export class Game {
     this.rig.feel = (dt, first) => this.rideFeel.camera(dt, first);
     this.halloween = new Halloween(this); // 🎃 citrouilles-lanternes et chasse aux citrouilles
     this.luckyShoes = new LuckyShoes(this); // 🍀 le fer du jour, puis sur la porte de son box
+    this.snowman = new Snowman(this); // ⛄ quand la neige tient, un bonhomme de neige devant la maison
     this.openDay = new OpenDay(this); // 🎪 portes ouvertes (src/game/OpenDay.js)
     this.babies = new Babies(this); // 🍼 rencontres, attente, naissances (src/game/Babies.js)
     this.beauty = new Beauty(this); // concours de beauté (game.beauty)
@@ -1806,6 +1808,7 @@ export class Game {
       this.valley.update(wdt); // 🏮 (personnages, courses, grille)
       this.halloween.update(wdt); // 🎃 (pendant la fête)
       this.luckyShoes.update(wdt); // 🍀 (à la ferme)
+      this.snowman.update(wdt); // ⛄ (à la ferme, dans la neige)
       if (i === 0) this.petMarket.update(dt); // 🛍️ (en ville : toujours à la vitesse normale, même en pause)
       this.petToys.update(wdt); // 🎾 (à la ferme)
     }

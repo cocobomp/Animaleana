@@ -101,7 +101,7 @@ import { markHorseDay } from '../sim/horseDay.js'; // la journée de ton cheval
 import { galopLevel, nextGalop, canTakeExam } from '../sim/galops.js'; // 🏅 les Galops
 import { CALL, answerCall, cameWhenCalled } from '../sim/horseCall.js'; // 📣 appeler ton cheval
 import { tapPost, postMilestone } from '../sim/posting.js'; // ⬆️ trot enlevé
-import { todayChallenge, challengeJustDone, challengeDef, CHALLENGE_REWARD } from '../sim/horseChallenge.js'; // 🎯 le défi du jour
+import { todayChallenge, challengeJustDone, challengeDef, challengeReward, riderCtx } from '../sim/horseChallenge.js'; // 🎯 le défi du jour
 import { newStars, starUnlock, starPerk } from '../sim/horseStars.js'; // ⭐ ses étoiles
 import {
   GEAR, buyGear, equip, unequip, rideGear, tackUpForRide, starterTack, feltWeather, canLead, canLeash, equipHelmet, riderHelmet, LEASH_LEN,
@@ -1365,11 +1365,15 @@ export class Game {
   }
 
   /** 🎯 Le défi du jour (src/sim/horseChallenge.js) : annoncé le matin, fêté quand il est réussi. */
-  /** Ce qui rend un défi possible aujourd'hui, ici (src/sim/horseChallenge.js CHALLENGES.when). */
+  /**
+   * Ce qui rend un défi possible aujourd'hui, ici (src/sim/horseChallenge.js CHALLENGES.when), et où tu en es (ton
+   * niveau, ton Galop : les défis grandissent avec toi).
+   */
   challengeCtx() {
     const p = this.profile;
     const here = p.animals.filter((a) => a.species === 'horse' && !a.client && !a.guest && a.location === p.place);
-    return { hour: this.hour, home: this.isHome, canRide: here.some((a) => canRide(a).ok) };
+    const canCall = here.some((a) => !a.lame && !a.sick); // (📣 il ne vient pas s'il a mal : src/sim/horseCall.js)
+    return { hour: this.hour, home: this.isHome, canRide: here.some((a) => canRide(a).ok), canCall, ...riderCtx(p) };
   }
 
   challengeTick() {
@@ -1386,14 +1390,15 @@ export class Game {
     // (une seule bulle le matin : les défis de la ferme, dailyTick, s'y ajoutent)
     if (c.fresh && p.tutorial?.done !== false) this.ui.toast(t('ch_new', { what: t(`ch_${c.def.id}`) }), 8000, { group: 'daily', quiet: 'jobs' });
     if (!challengeJustDone(p, this.day)) return;
-    earn(p, CHALLENGE_REWARD.coins);
+    const reward = challengeReward(c.def); // (un défi d'expert : un peu plus)
+    earn(p, reward.coins);
     const s0 = bondStage(horse);
-    horse.bond = Math.min(100, (horse.bond ?? 0) + CHALLENGE_REWARD.bond);
+    horse.bond = Math.min(100, (horse.bond ?? 0) + reward.bond);
     this.bondNews(horse, s0);
     addStat(p, 'challenges');
     this.entities.get(horse.id)?.emit('🎯', 2);
     audio.ui('coin');
-    const coins = isSandbox(p) ? '' : ` +${CHALLENGE_REWARD.coins} 🪙`;
+    const coins = isSandbox(p) ? '' : ` +${reward.coins} 🪙`;
     this.ui.toast(`${t('ch_done', { what: t(`ch_${c.def.id}`), name: horse.name, g: horse.sex })}${coins}`, 7000);
     this.ui.celebrate?.({ word: t('cel_challenge') }); // 🎉 « Défi réussi ! » et les pièces qui volent (src/ui/piggy.js)
   }
@@ -1401,7 +1406,7 @@ export class Game {
   /**
    * 🎯 Ce que tu peux faire aujourd'hui, ici, pour les défis de la ferme (src/sim/dailyChallenges.js) : mine (tes
    * animaux ici), can (les soins possibles sur eux, avec l'outil qu'il faut), jobsLeft (les petits boulots encore
-   * possibles aujourd'hui, d'après jobBlock).
+   * possibles aujourd'hui, d'après jobBlock), level et galop (les défis grandissent avec toi : riderCtx).
    */
   dailyCtx() {
     const p = this.profile;
@@ -1410,7 +1415,7 @@ export class Game {
     for (const a of mine) for (const act of SPECIES[a.species]?.actions ?? []) if (!missingTool(p, act)) can.add(act);
     const h0 = Math.max(this.hour, JOB_HOURS.from);
     const jobsLeft = availableJobs(p).filter((j) => !jobBlock(p, j, this.day, h0)).length;
-    return { hour: this.hour, home: this.isHome, mine: mine.length, can, jobsLeft };
+    return { hour: this.hour, home: this.isHome, mine: mine.length, can, jobsLeft, ...riderCtx(p) };
   }
 
   /**

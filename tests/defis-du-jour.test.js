@@ -301,6 +301,94 @@ describe('📋 la carte « 🎯 Défis du jour » des petits boulots (lecture se
   });
 });
 
+// 🏅 Les défis de la ferme grandissent aussi : plus de « 3 câlins » au niveau 13, des défis d'expert à la place.
+const BASIC = ['water3', 'feed2', 'brush2', 'pet3', 'care5', 'stars2', 'chore1', 'job2'];
+const EXPERT = ['care8', 'chore2', 'job3', 'stars3'];
+/** Une partie qui a déjà tout fait plusieurs fois. */
+const seasoned = (xp = 0) => Object.assign(played({ water: 9, feed: 9, brush: 9, pet: 9, chores: 9, jobs: 9, wellDone3: 9, cares: 40 }), { xp });
+const ctxBig = { ...ctxAll, mine: 4 };
+
+describe('🏅 des défis de la ferme qui grandissent avec toi', () => {
+  it('au niveau 13 : plus aucun défi de débutant (40 jours) ; seulement des défis d\'expert', async () => {
+    const { xpForLevel } = await import('../src/sim/progress.js');
+    const p = seasoned(xpForLevel(13));
+    const ctx = { ...ctxBig, ...HC.riderCtx(p) };
+    expect(ids(D.readyDaily(p, ctx))).toEqual(EXPERT);
+    for (let day = 1; day <= 40; day++) {
+      const d = D.todayDaily(p, day, ctx);
+      expect(d.list).toHaveLength(2);
+      for (const x of d.list) expect(BASIC).not.toContain(x.def.id);
+    }
+    // (le Galop 2 suffit)
+    expect(ids(D.readyDaily(seasoned(0), { ...ctxBig, level: 1, galop: 2 }))).toEqual(EXPERT);
+  });
+  it('un débutant ne tire jamais un défi d\'expert, même s\'il a déjà tout fait', () => {
+    const p = seasoned(0);
+    for (const ctx of [{ ...ctxBig, ...HC.riderCtx(p) }, ctxBig, { ...ctxBig, level: 5, galop: 1 }]) {
+      expect(ids(D.readyDaily(p, ctx))).toEqual([...BASIC].sort());
+      for (let day = 1; day <= 30; day++) for (const x of D.pickDaily(p, day, ctx)) expect(x.tier).not.toBe('expert');
+    }
+  });
+  it('un défi d\'expert seulement quand tu l\'as assez fait, et là où c\'est possible', () => {
+    const p = Object.assign(played(), { xp: 0 });
+    const adv = { level: 13 };
+    expect(D.readyDaily(p, { ...ctxBig, ...adv }).filter((c) => c.tier === 'expert')).toEqual([]);
+    const q = seasoned(0);
+    expect(ids(D.readyDaily(q, { ...ctxBig, ...adv, home: false }))).not.toContain('chore2');
+    expect(ids(D.readyDaily(q, { ...ctxBig, ...adv, hour: 12 }))).not.toContain('job3');
+    expect(ids(D.readyDaily(q, { ...ctxBig, ...adv, jobsLeft: 2 }))).not.toContain('job3');
+    expect(ids(D.readyDaily(q, { ...ctxBig, ...adv, mine: 2 }))).not.toContain('care8');
+  });
+  it('pas assez de défis d\'expert possibles ici : ceux de débutant reviennent, jamais sur la même chose', () => {
+    const p = seasoned(0);
+    // (en voyage, un seul animal : ★★★ seulement, en expert ; « 2 ★★★ » ne revient pas à côté de « 3 ★★★ »)
+    const away = { hour: 16, home: false, mine: 1, can: new Set(['water', 'feed']), level: 13 };
+    expect(ids(D.readyDaily(p, away))).toEqual(['feed2', 'stars3', 'water3']);
+    const d = D.todayDaily(p, 4, away);
+    expect(d.list).toHaveLength(2);
+    expect(new Set(d.list.map((x) => x.def.stat)).size).toBe(2);
+    // (rien d'expert possible : les défis de débutant, comme avant)
+    const fresh = Object.assign(played(), { xp: 0 });
+    expect(ids(D.readyDaily(fresh, { ...ctxAll, level: 13 }))).toEqual(ids(D.readyDaily(fresh, ctxAll)));
+  });
+  it('toujours les mêmes pour ce jour ; une ancienne partie avec « 3 câlins » déjà tiré aujourd\'hui le garde', () => {
+    const ctx = { ...ctxBig, level: 13 };
+    const p = seasoned(0);
+    expect(ids(D.pickDaily(p, 9, ctx))).toEqual(ids(D.pickDaily(p, 9, ctx)));
+    expect(ids(D.pickDaily(p, 9, ctx))).toEqual(ids(D.pickDaily(JSON.parse(JSON.stringify(p)), 9, ctx))); // (rechargée)
+    p.daily = { day: 5, ids: ['pet3', 'water3'], base: { pet3: 9, water3: 9 }, done: [], chest: null };
+    const d = D.todayDaily(p, 5, ctx);
+    expect(d.fresh).toBe(false);
+    expect(d.list.map((x) => x.def.id)).toEqual(['pet3', 'water3']);
+    p.stats.pet = 12;
+    expect(D.dailyJustDone(p, 5).ids).toEqual(['pet3']);
+    for (const x of D.todayDaily(p, 6, ctx).list) expect(BASIC).not.toContain(x.def.id); // (le lendemain : des défis de grand)
+  });
+  it('Game : dailyCtx et challengeCtx donnent ton niveau et ton Galop ; un défi d\'expert du cheval : +45 🪙', async () => {
+    const { xpForLevel } = await import('../src/sim/progress.js');
+    const { g, p, log } = fakeGame({ horse: true });
+    p.xp = xpForLevel(13);
+    p.galops = { 1: 2 };
+    expect(g.dailyCtx()).toMatchObject({ level: 13, galop: 1 });
+    expect(g.challengeCtx()).toMatchObject({ level: 13, galop: 1, canCall: true });
+    p.animals.find((a) => a.species === 'horse').lame = { cause: 'stone', foot: 0, hours: 0 }; // (il boite : ni monté, ni appelé)
+    expect(g.challengeCtx()).toMatchObject({ canRide: false, canCall: false });
+    p.animals.find((a) => a.species === 'horse').lame = null;
+    Object.assign(p.stats, { cooldowns: 1, chores: 5, jobs: 5, wellDone3: 5 });
+    p.challenge = { day: 5, id: 'cool1', base: 1, done: false };
+    g.challengeTick();
+    g.dailyTick();
+    for (const id of p.daily.ids) expect(BASIC).not.toContain(id);
+    const horse = p.animals.find((a) => a.species === 'horse');
+    const bond = horse.bond ?? 0;
+    p.stats.cooldowns = 2;
+    g.challengeTick();
+    expect(p.money).toBe(145);
+    expect(horse.bond).toBe(Math.min(100, bond + 3));
+    expect(said(log).at(-1)).toContain('+45 🪙');
+  });
+});
+
 describe('🗣️ textes en français et en anglais', () => {
   const keys = () => [
     ['dc_title', {}], ['dc_new', { list: 'x · y' }], ['dc_newOne', { list: 'x' }], ['dc_done', { what: 'x' }], ['dc_chestHelp', {}],

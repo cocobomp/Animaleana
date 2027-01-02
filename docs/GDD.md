@@ -175,6 +175,13 @@ début du jour. Réussi : 30 🪙 (en gestion) et un peu de lien (+2) au cheval 
 occupé) ; jamais le même défi deux jours de suite. Jamais un défi impossible aujourd'hui : pas de défi à cheval si
 aucun de tes chevaux ne peut être monté (il boite, il est malade…), pas de troncs loin de la ferme, pas de journée
 parfaite tirée l'après-midi (le foin du matin est passé).
+Les défis grandissent avec toi : cavalier confirmé (niveau 6 ou Galop 2), plus de « caresse-le 3 fois », « panse-le »
+ni « 2 friandises », mais des défis d'expert, chacun après l'avoir déjà réussi : trotter enlevé dans 2 balades, 2
+appels justes sur les troncs, le cross sans faute, une reprise de dressage à 70 %, le retour au calme au pas, une
+balade aux balises jusqu'au bout. Un défi d'expert rapporte 45 🪙 et +3 de lien. Aucun défi d'expert possible
+aujourd'hui (cheval boiteux, loin de la ferme) : les défis de débutant reviennent. « Appelle-le » n'est jamais tiré si
+ton cheval boite ou est malade (il ne viendrait pas). Les défis du jour de la ferme
+(`src/sim/dailyChallenges.js`) font pareil : 3 soins ou corvées ★★★, 2 corvées, 8 soins, 3 petits boulots.
 
 ### Le carnet de santé du cheval (0.5, `src/sim/horseHealth.js`)
 Comme pour un vrai cheval, mais raccourci dans le temps du jeu (le carnet donne aussi les vrais rythmes : vermifuge 2

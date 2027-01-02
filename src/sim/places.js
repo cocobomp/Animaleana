@@ -215,6 +215,25 @@ export function rollWeather(placeId, season, key) {
   return pickWeighted(PLACES[placeId].weather[season], rng);
 }
 
+/** La météo change par tranches de 6 heures (0 h, 6 h, 12 h, 18 h). */
+export const WEATHER_BLOCK_H = 6;
+
+/**
+ * La clé d'une tranche de météo (src/game/Game.js updateWeather, la graine de rollWeather) : le jour, la tranche, et la
+ * météo imposée par un événement (src/game/Events.js weatherOverride), s'il y en a une.
+ */
+export function weatherKey(day, hour, forced = null) {
+  return `${day}-${Math.floor(hour / WEATHER_BLOCK_H)}${forced ? `-${forced}` : ''}`;
+}
+
+/** 🌈 La météo de la tranche d'avant (sans événement) : la veille au soir pour la tranche de minuit. */
+export function previousWeather(placeId, season, day, hour) {
+  const block = Math.floor(hour / WEATHER_BLOCK_H);
+  const last = 24 / WEATHER_BLOCK_H - 1;
+  const [d, b] = block > 0 ? [day, block - 1] : [day - 1, last];
+  return rollWeather(placeId, season, weatherKey(d, b * WEATHER_BLOCK_H));
+}
+
 /** Température indicative : plus froid la nuit et par mauvais temps. */
 export function temperature(placeId, season, hour, weather) {
   const base = PLACES[placeId].temp[season];

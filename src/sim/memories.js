@@ -31,6 +31,7 @@ export const MEMORIES = [
   { id: 'bondBest', icon: '🦮' },
   { id: 'firstRain', icon: '🌧️' },
   { id: 'firstSnow', icon: '❄️' },
+  { id: 'firstRainbow', icon: '🌈' }, // (après la pluie, à cheval ou en main : src/sim/skyWonders.js)
   { id: 'firstVet', icon: '🩺' },
   { id: 'firstDeworm', icon: '🪱' },
   { id: 'firstTrip', icon: '🚐' },
@@ -93,9 +94,10 @@ export function anniversaryDue(a, day) {
 
 /**
  * 📸 Les souvenirs en selle qui ont leur vraie photo (src/game/Game.js memoryPhoto) : prise un peu après, en secondes
- * (la pluie et la neige plus tard que la première balade : deux photos différentes). Les autres gardent leur icône.
+ * (la pluie et la neige plus tard que la première balade : deux photos différentes ; l'arc-en-ciel, sa propre prise,
+ * dos au soleil). Les autres gardent leur icône.
  */
-export const PHOTO_MEMORIES = { firstRide: 1.5, firstCanter: 0.2, firstLog: 0.15, firstCross: 0.3, firstCall: 1.2, firstCool: 0.8, firstRain: 4, firstSnow: 4, halloween: 0.4 };
+export const PHOTO_MEMORIES = { firstRide: 1.5, firstCanter: 0.2, firstLog: 0.15, firstCross: 0.3, firstCall: 1.2, firstCool: 0.8, firstRain: 4, firstSnow: 4, firstRainbow: 2, halloween: 0.4 };
 /**
  * La photo : 192 × 120, en JPEG ; au plus 6 par cheval et 18 dans la partie. saveMax : la sauvegarde garde 25 % de
  * marge sous la limite en ligne (src/cloud/firebase.js MAX_SAVE_BYTES, 900 000).

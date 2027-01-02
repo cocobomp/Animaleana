@@ -81,7 +81,9 @@ import { GroundTracks } from './groundTracks.js';
 import { SoftLeash } from './models/softLeash.js'; // 🦮
 import { updateTread } from './models/treadGrass.js';
 import { openRidingSchool } from '../ui/ridingSchool.js'; // 🧑‍🏫
-import { PLACES, rollWeather, temperature, checkTravel, TRAVEL_MODES, placeSeason } from '../sim/places.js';
+import { PLACES, rollWeather, temperature, checkTravel, TRAVEL_MODES, placeSeason, weatherKey, previousWeather, WEATHER_BLOCK_H } from '../sim/places.js';
+import { rainbowStrength, RAINBOW_SEEN } from '../sim/skyWonders.js'; // 🌈 l'arc-en-ciel après la pluie
+import { placeRainbowPhotoCamera } from './rainbow.js';
 import { muddyGround } from '../sim/legMud.js'; // 🧦 ses chaussettes de boue
 import { adoptionPrice, animalPrice, stageAgeDays } from '../sim/adoption.js';
 import { checkObjectives, objectiveParams } from '../sim/objectives.js';
@@ -1240,11 +1242,54 @@ export class Game {
   updateWeather() {
     // Un événement (orage, canicule, neige) peut imposer sa météo : voir Events.weatherOverride.
     const forced = this.events?.weatherOverride();
-    const key = `${this.day}-${Math.floor(this.hour / 6)}${forced ? `-${forced.weather}` : ''}`;
+    const key = weatherKey(this.day, this.hour, forced?.weather);
     if (key === this.weatherKey) return;
     this.weatherKey = key;
+    const was = this.skyWas;
     this.weather = forced?.weather ?? rollWeather(this.skyPlace, this.season, key);
     this.weather3d.set(this.weather);
+    // 🌈 Le temps qu'on a vu changer (la pluie qui s'arrête) : au même endroit, sans avoir sauté d'heures (un dodo, un
+    // voyage) ; sinon rainbowSky se fie à la tranche d'avant.
+    const block = this.day * (24 / WEATHER_BLOCK_H) + Math.floor(this.hour / WEATHER_BLOCK_H);
+    const seen = was && was.place === this.skyPlace && block - was.block <= 1;
+    const ended = seen && was.weather !== this.weather ? { weather: was.weather, at: this.profile.clock } : null;
+    this.skyWas = { place: this.skyPlace, block, weather: this.weather, ended: ended ?? (seen ? was.ended : null) };
+  }
+
+  /**
+   * 🌈 Pour src/sim/skyWonders.js : la météo d'avant et depuis quand elle a cessé. Vue changer pendant la partie : celle-là ;
+   * sinon la tranche de 6 h d'avant (une partie ouverte juste après la pluie a aussi son arc-en-ciel).
+   */
+  rainbowSky(sunElevDeg) {
+    const ended = this.skyWas?.ended;
+    if (ended) return { prevWeather: ended.weather, weather: this.weather, sunElevDeg, minutesIntoBlock: this.profile.clock - ended.at };
+    const prevKey = `${this.skyPlace}-${this.season}-${this.weatherKey}`;
+    if (this.prevSkyKey !== prevKey) {
+      this.prevSkyKey = prevKey;
+      this.prevSky = previousWeather(this.skyPlace, this.season, this.day, this.hour);
+    }
+    return { prevWeather: this.prevSky, weather: this.weather, sunElevDeg, minutesIntoBlock: (this.hour % WEATHER_BLOCK_H) * 60 };
+  }
+
+  /**
+   * 🌈 À chaque image : l'arc-en-ciel dans le ciel (World.showRainbow) ; bien visible, une fois par arc-en-ciel, un petit
+   * mot ; et le souvenir 'firstRainbow' (avec sa photo) pour le cheval qu'on monte ou qu'on mène.
+   */
+  watchRainbow(sunElevDeg) {
+    const sky = this.rainbowSky(sunElevDeg);
+    const strength = this.interiors.inside ? 0 : rainbowStrength(sky);
+    this.world.showRainbow(strength, this.camera.position);
+    if (strength < RAINBOW_SEEN || this.mgmt.active || this.tripFlow?.view) return;
+    const id = Math.round(this.profile.clock - sky.minutesIntoBlock); // (le moment où la pluie a cessé : un arc-en-ciel)
+    if (this.rainbowToast !== id) {
+      this.rainbowToast = id;
+      this.ui.toast(t('rainbow_seen'), 6000);
+    }
+    const ridden = this.player.mount?.data;
+    if (ridden) this.remember(ridden, 'firstRainbow');
+    for (const a of this.profile.animals) {
+      if (a !== ridden && a.location === this.profile.place && isLedInHand(a)) this.remember(a, 'firstRainbow');
+    }
   }
 
   get temperature() {
@@ -1500,7 +1545,8 @@ export class Game {
       let sx = (src.width - sw) / 2;
       let sy = (src.height - sh) / 2;
       const mounted = e === this.player.mount;
-      if (!mounted) {
+      const rainbow = id === 'firstRainbow'; // 🌈 (sa propre prise : dos au soleil, l'arc au-dessus du cheval)
+      if (!mounted && !rainbow) {
         const v = (this.photoAt ??= new THREE.Vector3()).copy(e.position);
         v.y += 1;
         if (v.distanceTo(this.camera.position) > 25) return;
@@ -1517,7 +1563,11 @@ export class Game {
       const avatar = this.player.avatar?.root;
       const hidden = mounted && avatar && !avatar.visible;
       try {
-        if (mounted) {
+        if (rainbow) {
+          const others = this.allEntities().filter((x) => x !== e && x.position).map((x) => x.position);
+          saved = placeRainbowPhotoCamera(this.camera, e, this.world, { sunDir: this.world.sunDir, band: sh / src.height, others });
+          if (hidden) avatar.visible = true;
+        } else if (mounted) {
           const sun = this.world?.sun;
           const dir = sun ? (this.photoSun ??= new THREE.Vector3()).subVectors(sun.position, sun.target.position) : null;
           saved = placeRidePhotoCamera(this.camera, this.player, this.world, { band: sh / src.height, sun: dir, occluders: this.photoOccluders?.() });
@@ -1861,8 +1911,9 @@ export class Game {
       if (q.mesh.userData.spin) q.mesh.userData.spin.rotation.y += dt * 2;
     }
 
-    const { day } = this.world.updateSky(this.hour, this.weather, this.mgmt.active ? this.mgmt.focus : this.player.position, this.sun);
+    const { day, elev } = this.world.updateSky(this.hour, this.weather, this.mgmt.active ? this.mgmt.focus : this.player.position, this.sun);
     this.dayLight = day; // 0 la nuit, 1 le jour (ambiance sonore)
+    this.watchRainbow(elev); // 🌈
     if (this.mgmt.active) this.mgmt.liftFog(); // vue d'en haut : le brouillard commence plus loin
     this.world.updateClouds(dt);
     showSeasonGround(this, dt);
